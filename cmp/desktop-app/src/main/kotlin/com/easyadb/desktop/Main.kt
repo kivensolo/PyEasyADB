@@ -37,6 +37,8 @@ import com.easyadb.core.device.DevicesWatcher
 import com.easyadb.core.log.AppLogger
 import com.easyadb.core.log.LogConfig
 import com.easyadb.core.adb.AdbExecutor
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
 import com.easyadb.core.adb.LogcatCapture
 import com.easyadb.core.adb.LogcatStream
 import com.easyadb.core.adb.MirrorStartResult
@@ -45,6 +47,9 @@ import com.easyadb.core.adb.ScrcpyLauncher
 import com.easyadb.platform.Win32Interop
 import com.easyadb.ui.designsystem.EasyAdbTheme
 import com.easyadb.ui.designsystem.ThemeMode
+import com.easyadb.ui.designsystem.ToastHost
+import com.easyadb.ui.designsystem.ToastState
+import com.easyadb.ui.designsystem.ToastType
 import com.easyadb.ui.functions.AppParamState
 import com.easyadb.ui.functions.CustomActionHandler
 import com.easyadb.ui.functions.ParamShakeState
@@ -192,6 +197,40 @@ fun main() {
         var aliasEditTarget by remember { mutableStateOf<com.easyadb.core.database.DeviceRecord?>(null) }
         // 新建连接对话框；true 时弹出 NewConnectDialog。
         var showNewConnectDialog by remember { mutableStateOf(false) }
+        // 全局 Toast 轻提示（SP-9003）：uiFail 双写控制台+Toast，仅用户操作直接失败冒泡
+        val toastState = remember { ToastState() }
+        val uiFail: (String) -> Unit = { msg ->
+            logAppender(msg, 4)
+            toastState.show(msg, ToastType.Err)
+        }
+        // 入口在线校验（选中 ≠ 可操作）：库中历史设备单击即选中、断开后选中残留，
+        // 两者都会让仅判 null 的守卫放行（选中离线设备弹输入框/截图可点的根因）。
+        // 在线口径 = watcher 列表中该设备处于 device 状态；地址比较沿用去端口口径
+        // （P13 坑点「序列号/IP 端口口径」同族，与自动选中逻辑一致）
+        val isDeviceOnline: (String) -> Boolean = { ip ->
+            onlineDevices.any { dev ->
+                dev.state == com.easyadb.core.device.DeviceState.DEVICE &&
+                    (dev.name == ip ||
+                        ('.' in dev.name && ':' in dev.name && dev.name.substringBeforeLast(':') == ip))
+            }
+        }
+        // 执行入口统一守卫：返回当前可操作设备 IP；未选中 / 已选未连接各自冒 Toast
+        //（控制台同步记录），返回 null 由调用方中止。所有功能卡/命令/拖放/对话框
+        // 确认链路一律经此取设备，不再直接读 selectedDeviceIp 判 null
+        val currentOnlineDevice: () -> String? = {
+            val ip = selectedDeviceIp
+            when {
+                ip == null -> {
+                    uiFail("[错误] 未选中设备，请先在左侧设备列表选择设备")
+                    null
+                }
+                !isDeviceOnline(ip) -> {
+                    uiFail("[错误] 设备 $ip 未连接，请双击设备重新连接")
+                    null
+                }
+                else -> ip
+            }
+        }
         // P7 对话框显示状态
         var showTextInputDialog by remember { mutableStateOf(false) }
         var showInstallApkDialog by remember { mutableStateOf(false) }
@@ -324,19 +363,14 @@ fun main() {
 
         // 应用管理 Tab（SP-7001）：加载当前设备应用列表（pm list packages -f）。
         // 加载前清旧列表——设备切换/刷新时避免闪现上一台设备的数据
-        val loadApps: () -> Unit = {
-            val deviceIp = selectedDeviceIp
-            if (deviceIp == null) {
-                logAppender("[错误] 未选中设备，请先在左侧设备列表选择设备", 4)
-            } else {
-                appList = emptyList()
-                isAppListLoading = true
-                scope.launch {
-                    val apps = AppListLoader.loadAppList(deviceIp)
-                    appList = apps
-                    isAppListLoading = false
-                    logAppender("[应用列表] 加载 ${apps.size} 个应用", 2)
-                }
+        val loadApps: () -> Unit = lambda@{
+            val deviceIp = currentOnlineDevice() ?: return@lambda
+            isAppListLoading = true
+            scope.launch {
+                val apps = AppListLoader.loadAppList(deviceIp)
+                appList = apps
+                isAppListLoading = false
+                logAppender("[应用列表] 加载 ${apps.size} 个应用", 2)
             }
         }
 
@@ -500,7 +534,7 @@ fun main() {
                                         DbManager.incrementDeviceConnectCount(record.ip)
                                     } else {
                                         appLogger.error { "Connect failed: ${result.output}" }
-                                        logAppender("[连接失败] ${record.ip}: ${result.output.take(200)}", 4)
+                                        uiFail("[连接失败] ${record.ip}: ${result.output.take(200)}")
                                     }
                                 }
                             }
@@ -520,7 +554,7 @@ fun main() {
                                     // 立即刷新设备列表，不等下个轮询周期（消除 UI 慢半拍）
                                     watcher.requestRefresh()
                                 } else {
-                                    logAppender("[断开失败] ${record.ip}: ${result.output.take(200)}", 4)
+                                    uiFail("[断开失败] ${record.ip}: ${result.output.take(200)}")
                                 }
                             }
                         },
@@ -534,7 +568,7 @@ fun main() {
                                     watcher.onDeviceDeleted()
                                     reloadDevices(dbDevicesFlow, appLogger)
                                 } else {
-                                    logAppender("[删除失败] ${record.ip}: ${r.error}", 4)
+                                    uiFail("[删除失败] ${record.ip}: ${r.error}")
                                 }
                             }
                         },
@@ -548,11 +582,7 @@ fun main() {
                         onCommandDoubleClick = { item ->
                             appLogger.info { "Command double-click: ${item.name} cmd=${item.cmd}" }
                             logAppender("执行命令: ${item.name}", 2)
-                            val deviceIp = selectedDeviceIp
-                            if (deviceIp == null) {
-                                logAppender("[错误] 未选中设备，请先双击设备连接", 4)
-                                return@DeviceListCallbacks
-                            }
+                            val deviceIp = currentOnlineDevice() ?: return@DeviceListCallbacks
                             scope.launch {
                                 val params = com.easyadb.core.adb.ActionCmdParams(
                                     isShellMode = item.shell,
@@ -568,7 +598,7 @@ fun main() {
                                     logAppender(output, 2)
                                 }
                                 if (!result.success) {
-                                    logAppender("[错误] 命令执行失败 (exitCode=${result.exitCode})", 4)
+                                    uiFail("[错误] 命令执行失败 (exitCode=${result.exitCode})")
                                 }
                             }
                         }
@@ -614,9 +644,10 @@ fun main() {
                     },
                     onFunctionItemClick = { item: FunctionItem, state: AppParamState ->
                         // 缺参拦截（requireParam 配置驱动，逗号分隔多字段，对齐 H5 requirePkg）：
-                        // 设备已选（H5 guard() 在前）前提下逐项校验，缺失字段对应输入框
+                        // 设备在线（H5 guard() 在前）前提下逐项校验，缺失字段对应输入框
                         // 全部抖动 + 控制台拼接提示，不进入执行/弹窗链路
-                        val missingParams = if (selectedDeviceIp != null) {
+                        val onlineDeviceIp = currentOnlineDevice()
+                        val missingParams = if (onlineDeviceIp != null) {
                             item.requireParam.filter { paramShakeState.isMissing(it, state) }
                         } else {
                             emptyList()
@@ -624,10 +655,9 @@ fun main() {
                         // 卸载走确认弹窗（H5 openUninstall：预填参数区包名，弹窗内可改可 chips 选择）
                         val uninstallItem = item.cmd.contains("uninstall")
                         when {
-                            // 设备未选（H5 guard() 首关）：所有卡片统一拦截提示，
+                            // 设备未选或未连接（currentOnlineDevice 已冒 Toast）：所有卡片统一拦截，
                             // 不落进执行链路（否则缺包名卡会报「操作需要包名」误导用户）
-                            selectedDeviceIp == null ->
-                                logAppender("[错误] 未选中设备，请先在左侧设备列表选择设备", 4)
+                            onlineDeviceIp == null -> Unit
                             missingParams.isNotEmpty() -> {
                                 missingParams.forEach { paramShakeState.shake(it) }
                                 logAppender(
@@ -654,7 +684,7 @@ fun main() {
                                 else -> scope.launch {
                                     CustomActionHandler.handle(
                                         item = item,
-                                        deviceIp = selectedDeviceIp ?: "",
+                                        deviceIp = onlineDeviceIp ?: "",
                                         appParams = state,
                                         executor = adbExecutor,
                                         onUninstallConfirm = { pkg: String ->
@@ -672,10 +702,8 @@ fun main() {
                     },
                     // 按键模拟 Tab：自定义 KEYCODE 键值（"+" 拼接逐条发送，间隔 200ms，同 H5 稿）
                     onCustomKey = { keycodes: List<Int> ->
-                        val deviceIp = selectedDeviceIp
-                        if (deviceIp == null) {
-                            logAppender("[错误] 未选中设备，请先在左侧设备列表选择设备", 4)
-                        } else {
+                        val deviceIp = currentOnlineDevice()
+                        if (deviceIp != null) {
                             scope.launch {
                                 if (keycodes.size > 1) {
                                     logAppender("> adb shell input keyevent ${keycodes.joinToString("+")}（逐条发送 · 间隔 200ms）", 2)
@@ -686,7 +714,7 @@ fun main() {
                                     logAppender("> $cmd", 2)
                                     val result = adbExecutor.execAdbCmd(cmd)
                                     if (!result.success) {
-                                        logAppender("[错误] KEYCODE $kc 发送失败 (exitCode=${result.exitCode})", 4)
+                                        uiFail("[错误] KEYCODE $kc 发送失败 (exitCode=${result.exitCode})")
                                     }
                                 }
                             }
@@ -694,10 +722,8 @@ fun main() {
                     },
                     // 常用命令 Tab：执行模板命令（shell/tcpip 定向到当前设备，version/help 为本机命令原样执行）
                     onRunCommand = { cmd: String ->
-                        val deviceIp = selectedDeviceIp
-                        if (deviceIp == null) {
-                            logAppender("[错误] 未选中设备，请先在左侧设备列表选择设备", 4)
-                        } else {
+                        val deviceIp = currentOnlineDevice()
+                        if (deviceIp != null) {
                             val fullCmd = when {
                                 cmd.startsWith("adb shell ") || cmd.startsWith("adb tcpip") ->
                                     "adb -s $deviceIp ${cmd.removePrefix("adb ")}"
@@ -711,7 +737,7 @@ fun main() {
                                     logAppender(output, 2)
                                 }
                                 if (!result.success) {
-                                    logAppender("[错误] 命令执行失败 (exitCode=${result.exitCode})", 4)
+                                    uiFail("[错误] 命令执行失败 (exitCode=${result.exitCode})")
                                 }
                             }
                         }
@@ -722,10 +748,8 @@ fun main() {
                     },
                     // P12 新增回调：安装卡拖入 APK 直接安装 + 文件传输 + chips 联动
                     onApkDropped = { apkPath ->
-                        val deviceIp = selectedDeviceIp
-                        if (deviceIp == null) {
-                            logAppender("[错误] 未选中设备，请先在左侧设备列表选择设备", 4)
-                        } else {
+                        val deviceIp = currentOnlineDevice()
+                        if (deviceIp != null) {
                             val fileName = apkPath.replace('\\', '/').substringAfterLast('/')
                             scope.launch {
                                 val cmd = "adb -s $deviceIp install -r \"$apkPath\""
@@ -736,7 +760,7 @@ fun main() {
                                     logAppender(result.output.take(500), 2)
                                     logAppender("[安装成功] $fileName", 2)
                                 } else {
-                                    logAppender("[安装失败] ${result.output.take(500)}", 4)
+                                    uiFail("[安装失败] ${result.output.take(500)}")
                                 }
                             }
                         }
@@ -746,7 +770,7 @@ fun main() {
                     isAppsLoading = isAppListLoading,
                     onLoadApps = loadApps,
                     onExtractApk = { app ->
-                        val deviceIp = selectedDeviceIp
+                        val deviceIp = currentOnlineDevice()
                         if (deviceIp != null) {
                             val saveDialog = java.awt.FileDialog(null as java.awt.Frame?, "保存 APK", java.awt.FileDialog.SAVE)
                             saveDialog.file = "${app.packageName.replace('.', '_')}.apk"
@@ -760,12 +784,10 @@ fun main() {
                                     if (result.success) {
                                         logAppender("[提取成功] $savePath", 2)
                                     } else {
-                                        logAppender("[提取失败] ${result.output.take(200)}", 4)
+                                        uiFail("[提取失败] ${result.output.take(200)}")
                                     }
                                 }
                             }
-                        } else {
-                            logAppender("[错误] 未选中设备", 4)
                         }
                     },
                     // 文件传输 Tab（SP-5001）：宿主持有的传输任务中心 + 控制台回显
@@ -780,10 +802,8 @@ fun main() {
                     mirrorBinaryReady = scrcpyLauncher.isBinaryReady(),
                     mirrorBinaryPath = scrcpyLauncher.primaryScrcpyExe.absolutePath,
                     onMirrorStart = {
-                        val deviceIp = selectedDeviceIp
-                        if (deviceIp == null) {
-                            logAppender("[错误] 未选中设备，请先在左侧设备列表选择设备", 4)
-                        } else {
+                        val deviceIp = currentOnlineDevice()
+                        if (deviceIp != null) {
                             scope.launch {
                                 // 清残留：应用上次被强杀时 scrcpy 子进程遗留（窗口游离桌面或被上轮
                                 // 嵌入流程隐藏在屏幕外）。不清会让本轮收编误抓残留窗口——嵌入画面
@@ -809,7 +829,7 @@ fun main() {
                                         }
                                     }
                                     is MirrorStartResult.BinaryMissing -> {
-                                        logAppender("[镜像] 系统找不到 scrcpy：${result.expectedPath}", 4)
+                                        uiFail("[镜像] 系统找不到 scrcpy：${result.expectedPath}")
                                         logAppender(
                                             "[镜像] 请从 https://github.com/Genymobile/scrcpy/releases 下载 win64 版本" +
                                                 "（如 scrcpy-win64-v3.3.4.zip），解压后将文件夹改名为 scrcpy-win64，放入程序数据目录的 tool/ 下" +
@@ -817,7 +837,7 @@ fun main() {
                                         )
                                     }
                                     is MirrorStartResult.StartFailed ->
-                                        logAppender("[镜像] 启动失败：${result.reason}（请确认设备 adb 连接正常、scrcpy 版本可用）", 4)
+                                        uiFail("[镜像] 启动失败：${result.reason}（请确认设备 adb 连接正常、scrcpy 版本可用）")
                                     MirrorStartResult.AlreadyRunning ->
                                         logAppender("[镜像] 实时预览已在运行中", 3)
                                 }
@@ -844,7 +864,7 @@ fun main() {
                                     logAppender("[备注已更新] ${target.ip} -> $newAlias", 2)
                                     reloadDevices(dbDevicesFlow, appLogger)
                                 } else {
-                                    logAppender("[备注更新失败] ${target.ip}: ${r.error}", 4)
+                                    uiFail("[备注更新失败] ${target.ip}: ${r.error}")
                                 }
                             }
                             aliasEditTarget = null
@@ -884,16 +904,25 @@ fun main() {
                                         appLogger.info { "Device added to DB: $deviceIp" }
                                         reloadDevices(dbDevicesFlow, appLogger)
                                     } else {
-                                        logAppender("[设备入库失败] ${insertResult.error}", 4)
+                                        uiFail("[设备入库失败] ${insertResult.error}")
                                     }
                                 } else {
-                                    logAppender("[连接失败] $deviceIp: ${connectResult.output}", 4)
+                                    uiFail("[连接失败] $deviceIp: ${connectResult.output}")
                                 }
                             }
                         }
                     )
                 }
-                } // 满窗 Box（MainWindowScreen + 新建连接浮层）
+                    // 全局 Toast 宿主（SP-9003）：挂满窗 Box 内最后一位保证盖住全部浮层；
+                    // 顶部让出头栏(44dp)+Tab 栏(44dp)+8dp 间距，位置对齐 H5 反向同步后的顶部居中。
+                    // 宿主容器随内容收缩，空态零占位不拦截下层点击（见 ToastHost 文档）。
+                    ToastHost(
+                        state = toastState,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 96.dp)
+                    )
+                } // 满窗 Box（MainWindowScreen + 新建连接浮层 + Toast 宿主）
 
                 // 文本输入对话框（m_input_text 触发；独立 DialogWindow 原生标题栏窗口，
                 // 多行 textarea + 清空/取消/输入，确认后 adb shell input text）
@@ -902,7 +931,7 @@ fun main() {
                         onDismiss = { showTextInputDialog = false },
                         onInput = { text ->
                             showTextInputDialog = false
-                            val deviceIp = selectedDeviceIp
+                            val deviceIp = currentOnlineDevice()
                             if (deviceIp != null) {
                                 scope.launch {
                                     // 转义：换行→空格，空格→%s（对齐 Python doTextInput）
@@ -911,11 +940,9 @@ fun main() {
                                     logAppender("> $cmd", 2)
                                     val result = adbExecutor.execAdbCmd(cmd)
                                     if (!result.success) {
-                                        logAppender("[输入失败] ${result.output.take(200)}", 4)
+                                        uiFail("[输入失败] ${result.output.take(200)}")
                                     }
                                 }
-                            } else {
-                                logAppender("[错误] 未选中设备", 4)
                             }
                         }
                     )
@@ -931,7 +958,7 @@ fun main() {
                         onDismiss = { showUninstallDialog = false },
                         onConfirm = { pkg ->
                             showUninstallDialog = false
-                            val deviceIp = selectedDeviceIp
+                            val deviceIp = currentOnlineDevice()
                             if (deviceIp != null) {
                                 scope.launch {
                                     val cmd = "adb -s $deviceIp uninstall $pkg"
@@ -944,11 +971,9 @@ fun main() {
                                     if (result.success) {
                                         logAppender("[卸载成功] $pkg", 2)
                                     } else {
-                                        logAppender("[卸载失败] $pkg (exitCode=${result.exitCode})", 4)
+                                        uiFail("[卸载失败] $pkg (exitCode=${result.exitCode})")
                                     }
                                 }
-                            } else {
-                                logAppender("[错误] 未选中设备", 4)
                             }
                         }
                     )
@@ -960,7 +985,7 @@ fun main() {
                         onDismiss = { showInstallApkDialog = false },
                         onInstall = { apkPath, options ->
                             showInstallApkDialog = false
-                            val deviceIp = selectedDeviceIp
+                            val deviceIp = currentOnlineDevice()
                             if (deviceIp != null) {
                                 scope.launch {
                                     val cmd = StringBuilder("adb -s $deviceIp install ")
@@ -972,11 +997,9 @@ fun main() {
                                     val result = adbExecutor.execAdbCmd(cmd.toString())
                                     logAppender(result.output.take(500), 2)
                                     if (!result.success) {
-                                        logAppender("[安装失败] exitCode=${result.exitCode}", 4)
+                                        uiFail("[安装失败] exitCode=${result.exitCode}")
                                     }
                                 }
-                            } else {
-                                logAppender("[错误] 未选中设备", 4)
                             }
                         }
                     )
@@ -994,7 +1017,7 @@ fun main() {
                             showScreenRecordDialog = false
                         },
                         onRecordStart = { options ->
-                            val deviceIp = selectedDeviceIp
+                            val deviceIp = currentOnlineDevice()
                             if (deviceIp != null) {
                                 isRecording = true
                                 remainingSeconds = options.timeLimit
@@ -1025,8 +1048,6 @@ fun main() {
                                     logAppender("[录屏] 录制完成，点「拉取」保存到本地", 2)
                                     isRecording = false
                                 }
-                            } else {
-                                logAppender("[错误] 未选中设备", 4)
                             }
                         },
                         onRecordStop = {
@@ -1036,7 +1057,7 @@ fun main() {
                             logAppender("[录屏] 已终止，点「拉取」保存到本地", 3)
                         },
                         onPull = {
-                            val deviceIp = selectedDeviceIp
+                            val deviceIp = currentOnlineDevice()
                             if (deviceIp != null) {
                                 val saveDialog = java.awt.FileDialog(null as java.awt.Frame?, "保存视频", java.awt.FileDialog.SAVE)
                                 saveDialog.file = "screenrecord.mp4"
@@ -1046,18 +1067,13 @@ fun main() {
                                     scope.launch {
                                         val tmpPath = "/sdcard/easy_screenrecord.mp4"
                                         val result = adbExecutor.pullFile(deviceIp, tmpPath, savePath)
-                                        logAppender(
-                                            if (result.success) {
-                                                "[拉取成功] $savePath"
-                                            } else {
-                                                "[拉取失败] $savePath ${result.output.take(200)}"
-                                            },
-                                            if (result.success) 2 else 4
-                                        )
+                                        if (result.success) {
+                                            logAppender("[拉取成功] $savePath", 2)
+                                        } else {
+                                            uiFail("[拉取失败] $savePath ${result.output.take(200)}")
+                                        }
                                     }
                                 }
-                            } else {
-                                logAppender("[错误] 未选中设备", 4)
                             }
                         }
                     )

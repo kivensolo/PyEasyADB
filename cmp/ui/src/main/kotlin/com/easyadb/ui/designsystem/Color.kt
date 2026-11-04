@@ -181,6 +181,15 @@ data class EasyAdbColors(
     /** chip hover 字色（暗 #dbeafe / 浅 #1d4ed8） */
     val ChipHoverText: Color,
 
+    // ── 全局 Toast 轻提示（H5 .toast；SP-9003。不复用 Tooltip——浅主题 toast 是白卡，
+    //    tooltip 是深气泡，语义相反） ──
+    /** toast 卡片底色（H5 .toast：暗 rgba(20,30,50,.92) / 浅 rgba(255,255,255,.96)） */
+    val ToastBackground: Color,
+    /** toast 文字色（暗 #dbe6f5 / 浅 #1b2534） */
+    val ToastText: Color,
+    /** toast 卡片描边（H5 .toast border：暗 rgba(148,163,184,.16) 系 / 浅 rgba(15,23,42,.12)） */
+    val ToastBorder: Color,
+
     // ── 命令预览行（H5 .cmd-preview .cmd；SP-2003 日志抓取）──
     /** 命令文字色（暗 #bcd7fb / 浅 #1d4ed8） */
     val CmdPreviewText: Color
@@ -272,6 +281,11 @@ val LightEasyAdbColors = EasyAdbColors(
     ChipHoverBg = Color(0xFFDBE7FB),      // chip hover 底（浅色推导，蓝晕）
     ChipHoverText = Color(0xFF1D4ED8),    // chip hover 字（浅色推导，强调蓝）
 
+    // ── 全局 Toast 轻提示（H5 html[data-theme=light] .toast 覆盖）──
+    ToastBackground = Color(0xF5FFFFFF),  // .toast 浅色覆盖 rgba(255,255,255,.96)
+    ToastText = Color(0xFF1B2534),        // .toast 文字（浅色覆盖）
+    ToastBorder = Color(0x1F0F172A),      // .toast 描边 rgba(15,23,42,.12)
+
     // ── 命令预览行（H5 html[data-theme=light] .cmd-preview .cmd）──
     CmdPreviewText = Color(0xFF1D4ED8)     // 浅色命令蓝
 )
@@ -361,6 +375,11 @@ val DarkEasyAdbColors = EasyAdbColors(
     ChipText = Color(0xFF9FB4D4),         // chip 静止字
     ChipHoverBg = Color(0xFF1A2B49),      // chip hover 底
     ChipHoverText = Color(0xFFDBEAFE),    // chip hover 字
+
+    // ── 全局 Toast 轻提示（H5 .toast 默认值）──
+    ToastBackground = Color(0xEB141E32),  // .toast 底 rgba(20,30,50,.92)
+    ToastText = Color(0xFFDBE6F5),        // .toast 文字
+    ToastBorder = Color(0x2994A3B8),      // .toast 描边 rgba(148,163,184,.16)
 
     // ── 命令预览行（H5 .cmd-preview .cmd 默认值）──
     CmdPreviewText = Color(0xFFBCD7FB)     // 命令蓝（暗）
