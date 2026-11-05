@@ -34,12 +34,19 @@ import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -115,6 +122,8 @@ fun DeviceListPanel(
     callbacks: DeviceListCallbacks,
     onCollapse: () -> Unit,
     deviceVersions: Map<String, String> = emptyMap(),
+    /** 正在 adb connect 的设备 IP 集合（宿主持有，连接中黄点闪烁，H5 .dev-state.busy） */
+    connectingIps: Set<String> = emptySet(),
     modifier: Modifier = Modifier
 ) {
     val deviceCards = remember(dbDevices, onlineDevices) { buildDeviceCards(dbDevices, onlineDevices) }
@@ -184,6 +193,7 @@ fun DeviceListPanel(
                             // 须含 "API" 字样——滤掉 Python 遗留库的占位值（如 '10086'）
                             androidVersion = deviceVersions[card.fullAddress]
                                 ?: card.record.deviceInfo.takeIf { it.isNotBlank() && "API" in it },
+                            isConnecting = card.record.ip in connectingIps,
                             isSelected = selectedDeviceIp == card.record.ip,
                             onClick = { callbacks.onDeviceClick(card.record) },
                             onDoubleClick = { callbacks.onDeviceDoubleClick(card.record) },
@@ -268,6 +278,7 @@ private fun HeaderIconButton(desc: String, onClick: () -> Unit, content: @Compos
 private fun DeviceCard(
     card: DeviceCardData,
     androidVersion: String?,
+    isConnecting: Boolean,
     isSelected: Boolean,
     onClick: () -> Unit,
     onDoubleClick: () -> Unit,
@@ -422,21 +433,35 @@ private fun DeviceCard(
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                // 状态点 + 文案（7dp 色点；绿=在线 黄=离线 红=未连接/未授权）
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(card.stateColor(easyAdbColors))
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = card.stateLabel,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = card.stateColor(easyAdbColors)
-                    )
+                // 状态点 + 文案（7dp 色点；绿=在线 黄=离线 红=未连接/未授权；
+                // 连接中 = 黄点闪烁，对齐 H5 .dev-state.busy blink 1s）
+                if (isConnecting) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ConnectingDot()
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "连接中",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = easyAdbColors.StatusOffline
+                        )
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(card.stateColor(easyAdbColors))
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = card.stateLabel,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = card.stateColor(easyAdbColors)
+                        )
+                    }
                 }
             }
         }
@@ -546,6 +571,31 @@ private fun DeviceContextMenuRow(
             )
         }
     }
+}
+
+/**
+ * 连接中状态点（对齐 H5 .dev-state.busy i：黄色圆点 blink 1s 无限闪烁，
+ * @keyframes blink{50%{opacity:.25}}；H5 该态无 ping 光环故不复刻）。
+ */
+@Composable
+private fun ConnectingDot() {
+    val transition = rememberInfiniteTransition(label = "connectingDot")
+    val alpha by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.25f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 500, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "connectingDotAlpha"
+    )
+    Box(
+        modifier = Modifier
+            .size(7.dp)
+            .clip(CircleShape)
+            .alpha(alpha)
+            .background(easyAdbColors.StatusOffline)
+    )
 }
 
 /**

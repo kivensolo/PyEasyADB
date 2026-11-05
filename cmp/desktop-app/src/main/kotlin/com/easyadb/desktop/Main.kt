@@ -265,6 +265,25 @@ fun main() {
         // 镜像运行中的设备分辨率徽标（H5 .mirror-stats .mstRes）：启动成功后查一次
         // `adb shell wm size`（Override size 优先），镜像停止（任何路径回 Idle）即清空
         var mirrorResolution by remember { mutableStateOf<String?>(null) }
+        // 正在 adb connect 的设备 IP 集合（双击设备卡/新建连接登记，无端口口径）：
+        // watcher 感知不到 connect 进行中，此集合驱动设备卡「连接中」黄点闪烁（H5 .dev-state.busy）。
+        // 成功路径不在此处移除——connect 返回后 watcher 尚未刷新，立即移除会闪现「未连接」；
+        // 改由下方 LaunchedEffect 监听 onlineDevices，设备确认在线后自动清理
+        var connectingIps by remember { mutableStateOf<Set<String>>(emptySet()) }
+        // onlineDevices 变化时清理已确认在线的设备（与 isDeviceOnline 同口径：去端口比对）
+        LaunchedEffect(onlineDevices) {
+            if (connectingIps.isEmpty()) return@LaunchedEffect
+            val onlineIps = onlineDevices
+                .filter { it.state == com.easyadb.core.device.DeviceState.DEVICE }
+                .mapNotNull { dev ->
+                    val name = dev.name
+                    if ('.' in name && ':' in name) name.substringBeforeLast(':') else name
+                }
+                .toSet()
+            if (onlineIps.isNotEmpty()) {
+                connectingIps = connectingIps - onlineIps
+            }
+        }
         LaunchedEffect(mirrorState) {
             if (mirrorState is MirrorState.Idle) mirrorResolution = null
         }
@@ -524,8 +543,11 @@ fun main() {
                             if (!isOnline) {
                                 scope.launch {
                                     logAppender("> adb connect ${record.ip}", 2)
+                                    connectingIps = connectingIps + record.ip
                                     val result = adbExecutor.connectDevice(record.ip)
                                     if (result.success) {
+                                        // 成功不移除 connectingIps：等 watcher 确认在线后由
+                                        // onlineDevices 监听自动清理，避免闪现「未连接」
                                         appLogger.info { "Connected to ${record.ip}" }
                                         logAppender("[连接成功] ${record.ip}", 2)
                                         // 立即刷新设备列表，不等下个轮询周期（消除 UI 慢半拍）
@@ -533,6 +555,7 @@ fun main() {
                                         // 使用率 +1（设备列表按连接次数排序，下次启动生效）
                                         DbManager.incrementDeviceConnectCount(record.ip)
                                     } else {
+                                        connectingIps = connectingIps - record.ip
                                         appLogger.error { "Connect failed: ${result.output}" }
                                         uiFail("[连接失败] ${record.ip}: ${result.output.take(200)}")
                                     }
@@ -619,6 +642,7 @@ fun main() {
                     dbDevices = dbDevices,
                     onlineDevices = onlineDevices,
                     deviceVersions = deviceVersions,
+                    connectingIps = connectingIps,
                     selectedDeviceIp = selectedDeviceIp,
                     deviceListCallbacks = deviceListCallbacks,
                     onCollapseDeviceList = { sidebarCollapsed = true },
@@ -881,8 +905,15 @@ fun main() {
                             showNewConnectDialog = false
                             scope.launch {
                                 logAppender("> adb connect $deviceIp", 2)
+                                // 登记「连接中」：统一登记无端口 IP（与设备卡 record.ip 口径一致，
+                                // P13 端口口径坑点同族）；connect 的 ip:port 参数本身不动
+                                val connectTargetIp =
+                                    if ('.' in deviceIp && ':' in deviceIp) deviceIp.substringBeforeLast(':') else deviceIp
+                                connectingIps = connectingIps + connectTargetIp
                                 val connectResult = adbExecutor.connectDevice(deviceIp)
                                 if (connectResult.success) {
+                                    // 成功不移除 connectingIps：等 watcher 确认在线后由
+                                    // onlineDevices 监听自动清理，避免闪现「未连接」
                                     appLogger.info { "Connected to $deviceIp" }
                                     logAppender("[连接成功] $deviceIp", 2)
                                     // 立即刷新设备列表，不等下个轮询周期（消除 UI 慢半拍）
@@ -907,6 +938,7 @@ fun main() {
                                         uiFail("[设备入库失败] ${insertResult.error}")
                                     }
                                 } else {
+                                    connectingIps = connectingIps - connectTargetIp
                                     uiFail("[连接失败] $deviceIp: ${connectResult.output}")
                                 }
                             }

@@ -633,6 +633,8 @@ fun MainWindowScreen(
     dbDevices: List<DeviceRecord> = emptyList(),
     onlineDevices: List<DeviceInfo> = emptyList(),
     deviceVersions: Map<String, String> = emptyMap(),
+    /** 正在 adb connect 的设备 IP 集合（宿主持有；设备卡状态行显示「连接中」黄点闪烁） */
+    connectingIps: Set<String> = emptySet(),
     selectedDeviceIp: String? = null,
     deviceListCallbacks: DeviceListCallbacks = DeviceListCallbacks(),
     onCollapseDeviceList: () -> Unit = {},
@@ -765,6 +767,7 @@ fun MainWindowScreen(
                     callbacks = deviceListCallbacks,
                     onCollapse = onCollapseDeviceList,
                     deviceVersions = deviceVersions,
+                    connectingIps = connectingIps,
                     modifier = m
                 )
             },
