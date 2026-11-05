@@ -381,9 +381,18 @@ fun main() {
         }
 
         // 应用管理 Tab（SP-7001）：加载当前设备应用列表（pm list packages -f）。
-        // 加载前清旧列表——设备切换/刷新时避免闪现上一台设备的数据
+        // 加载前清旧列表——设备切换/刷新时避免闪现上一台设备的数据。
+        // 守卫失败只写控制台不冒 Toast：本函数有「进 Tab 自动触发」链路
+        //（AppManagerPanel 的 LaunchedEffect(selectedDeviceIp)），自动链路违反
+        // SP-9003「仅用户操作直接失败冒 Toast」口径——否则切到应用管理 Tab
+        // 会把选中离线设备的守卫错误重新弹一遍（走查实锤）
         val loadApps: () -> Unit = lambda@{
-            val deviceIp = currentOnlineDevice() ?: return@lambda
+            val ip = selectedDeviceIp
+            val deviceIp = when {
+                ip == null -> { logAppender("[错误] 未选中设备，请先在左侧设备列表选择设备", 4); return@lambda }
+                !isDeviceOnline(ip) -> { logAppender("[错误] 设备 $ip 未连接，请双击设备重新连接", 4); return@lambda }
+                else -> ip
+            }
             isAppListLoading = true
             scope.launch {
                 val apps = AppListLoader.loadAppList(deviceIp)
