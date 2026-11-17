@@ -24,7 +24,7 @@ cd cmp
 ./gradlew :ui:run        # 独立运行弹窗画廊 Playground（调试用）
 ```
 
-- JDK 17 通过 `cmp/gradle.properties` 固定（`org.gradle.java.home=D:\jdks\jdk-17.0.13`）。
+- **JDK 17**：CMP 全模块需 JDK 17 构建。构建机上 JDK 17 位于 `D:\jdks\jdk-17.0.13`，本机已通过**用户级**配置固定——`GRADLE_USER_HOME`（`D:\Gradle\.gradle`）下的 `gradle.properties` 中 `org.gradle.java.home` 即指向它，故本机直接 `./gradlew` 即用 JDK 17（系统 `JAVA_HOME` 虽指向 Java 8 也不影响）。**切勿**把 `org.gradle.java.home` 写进仓库的 `cmp/gradle.properties`：绝对路径会锁死他人/CI 的构建环境；换机器构建时，自行用 `JAVA_HOME` 环境变量或该机的用户级 `gradle.properties` 指向 JDK 17。
 - 依赖版本集中在 `cmp/gradle/libs.versions.toml`（version catalog）。
 - MSI 配置：`cmp/desktop-app/build.gradle.kts` — 按用户安装，固定 `upgradeUuid`；运行时若报 `NoClassDefFoundError`，到该文件补缺失的 jlink 模块。
 
