@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
+import com.easyadb.platform.Win32Interop
 import kotlinx.coroutines.flow.first
 
 /**
@@ -49,6 +50,8 @@ internal fun ModelessDialogWindow(
     size: DpSize,
     recenterKey: Any? = null,
     resizable: Boolean = false,
+    /** 无边框模式：去系统标题栏（图标/关闭钮与内容区头部重复时使用），拖拽由内容头部承担 */
+    undecorated: Boolean = false,
     content: @Composable androidx.compose.ui.window.WindowScope.() -> Unit
 ) {
     val currentOnClose by rememberUpdatedState(onCloseRequest)
@@ -82,6 +85,7 @@ internal fun ModelessDialogWindow(
         title = currentTitle,
         icon = currentIcon,
         resizable = resizable,
+        undecorated = undecorated,
         onPreviewKeyEvent = { false },
         onKeyEvent = { event ->
             if (event.type == KeyEventType.KeyUp && event.key == Key.Escape) {
@@ -92,6 +96,15 @@ internal fun ModelessDialogWindow(
             }
         }
     ) {
+        // 无边框窗口 Win11 圆角（SP-9002 同一机制）：去装饰后系统不再自动给圆角，
+        // 需显式声明 DWMWA_WINDOW_CORNER_PREFERENCE。有边框窗口由系统自动处理，
+        // 故仅在 undecorated 时调用；Win10 调用静默失败，直角无副作用。
+        if (undecorated) {
+            LaunchedEffect(Unit) {
+                val hwnd = Win32Interop.componentHwnd(window)
+                if (hwnd != null) Win32Interop.setWindowCornerPreference(hwnd, round = true)
+            }
+        }
         content()
     }
 }
