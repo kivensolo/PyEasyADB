@@ -56,12 +56,15 @@ import java.io.File
  *
  * @param deviceIp 当前选中设备（null = 未选择，右栏空态）
  * @param onLog 控制台回显（message + level：2=info / 3=warn / 4=error）
+ * @param onCheckApkInfo PC 本地树右键「查看 APK 信息」回调（传入本机 APK 绝对路径）；
+ *   传 null 时该菜单项不出现。本地文件解析不依赖设备，故不做设备守卫
  */
 @Composable
 fun FileTransferPanel(
     deviceIp: String?,
     transferCenter: TransferCenter,
     onLog: (String, Int) -> Unit,
+    onCheckApkInfo: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
@@ -234,6 +237,17 @@ fun FileTransferPanel(
                                 ContextMenuItem("在资源管理器打开") {
                                     close()
                                     openInExplorer(entry)
+                                }
+                                // 「查看 APK 信息」（APK Helper）：仅本机 .apk 文件行出现。
+                                // 纯本地文件解析、不触达设备，故与设备连接状态无关
+                                if (!entry.isDir &&
+                                    entry.name.endsWith(".apk", ignoreCase = true) &&
+                                    onCheckApkInfo != null
+                                ) {
+                                    ContextMenuItem("查看 APK 信息") {
+                                        close()
+                                        onCheckApkInfo.invoke(entry.path)
+                                    }
                                 }
                                 ContextMenuItem("刷新当前目录") {
                                     close()

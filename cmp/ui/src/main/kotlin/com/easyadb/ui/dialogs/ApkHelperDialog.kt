@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,7 +55,7 @@ import java.awt.Toolkit
 import java.io.File
 
 /**
- * APK Helper 对话框（Material 风格）。
+ * APK Helper 对话框（窗口标题「APK信息一览」，Material 风格）。
  *
  * 信息结构对齐 Python `src/widget/Dialogs.py::APKHelperDialog`：
  * - 「APK信息」区：包名 / 名称 / 应用特征信息（Launcher应用、Icon展示、系统应用，
@@ -74,14 +75,22 @@ import java.io.File
  * @param isParsing 是否正在解析
  * @param onDismiss 关闭对话框回调
  * @param onParse 拖入文件后回调，宿主负责调用 ApkParser 解析
+ * @param initialApkPath 初始解析目标（文件传输 Tab 右键「查看 APK 信息」链路传入）：
+ *   非空时窗口打开即解析一次；为空则等待用户拖入（快捷操作卡/画廊）
  */
 @Composable
 fun ApkHelperDialog(
     parseResult: ApkParseResult?,
     isParsing: Boolean,
     onDismiss: () -> Unit,
-    onParse: (apkPath: String) -> Unit
+    onParse: (apkPath: String) -> Unit,
+    initialApkPath: String? = null
 ) {
+    // 初始目标只解析一次：键为路径，宿主重组不会重复触发；
+    // 换路径（同一窗口内二次打开另一文件）时 remember 重建，重新解析
+    LaunchedEffect(initialApkPath) {
+        if (!initialApkPath.isNullOrBlank()) onParse(initialApkPath)
+    }
     // 窗口尺寸对齐原版：屏幕宽 28% × 高 65%。
     // 注意：Windows 下 JVM 的 Toolkit.screenSize 返回的是已按系统缩放折算的
     // 逻辑像素（如 200% 缩放的高分屏返回 1440×900），其数值与 Compose dp 一致，
@@ -101,7 +110,7 @@ fun ApkHelperDialog(
     DialogWindow(
         onCloseRequest = onDismiss,
         state = dialogState,
-        title = "APK Helper",
+        title = "APK信息一览",
         resizable = true
     ) {
         Surface(

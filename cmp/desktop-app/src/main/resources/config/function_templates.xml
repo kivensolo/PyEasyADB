@@ -160,6 +160,17 @@ accent: 卡片图标语义色(快捷操作Tab), 可选值: green/red/blue/orange
             <attr name="desc">logcat 导出保存到电脑</attr>
             <attr name="accent">violet</attr>
         </item>
+        <!-- APK信息（APK Helper）：纯本地文件解析，全程不触达设备——刻意不设
+             isNeedDeviceOnline，未连接设备时同样可用；宿主对该 action 前置分流，
+             不走 currentOnlineDevice 守卫（详见 SP-9004） -->
+        <item>
+            <attr name="icon">./res/icons/apk_64x64_09a413.png</attr>
+            <attr name="text">查看APK信息</attr>
+            <attr name="act">m_show_apk_helper_dialog</attr>
+            <attr name="tab">quick</attr>
+            <attr name="desc">解析本机 APK 的包名/签名/权限</attr>
+            <attr name="accent">violet</attr>
+        </item>
     </template>
     <template name="数据获取" layout="grid">
         <item>

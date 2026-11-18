@@ -15,6 +15,9 @@ import com.easyadb.ui.designsystem.EasyAdbTileIcons
  *              [iconResourceForItem] 的 PNG 位图映射，不在本函数职责内。
  */
 internal fun tileIconForItem(item: FunctionItem): ImageVector = when {
+    // 查看APK信息（APK Helper）：纯本地 APK 检查，先于「提取/安装」类匹配
+    item.action == "m_show_apk_helper_dialog" || item.text.contains("APK信息") ->
+        EasyAdbTileIcons.ApkInfo
     item.action == "m_show_install_app_dialog" || item.text.contains("安装") -> EasyAdbTileIcons.InstallApp
     item.action == "m_push_file" -> EasyAdbTileIcons.PushFile
     item.action == "m_pull_file" -> EasyAdbTileIcons.PullFile

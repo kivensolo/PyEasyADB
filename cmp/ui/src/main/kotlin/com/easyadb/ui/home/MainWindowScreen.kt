@@ -611,6 +611,7 @@ private fun CurrentDeviceChip(
  * @param onExtractApk 应用管理 Tab：提取应用 APK（宿主 FileDialog 选保存路径 + adb pull）
  * @param transferCenter 文件传输 Tab：传输任务中心（宿主持有，切 Tab 传输不中断，SP-5001）
  * @param onFileTransferLog 文件传输 Tab：控制台回显（message + level）
+ * @param onCheckApkInfo 文件传输 Tab：PC 本地树右键「查看 APK 信息」（APK Helper），参数为本机 APK 绝对路径
  * @param consoleLogFlow 控制台日志流（MutableStateFlow，支持清空操作）
  * @param logcatStream 设备 logcat 流管理器（控制启动/停止/过滤）
  * @param mirrorState 镜像状态（Idle / Connecting / Running，由宿主的 ScrcpyLauncher 推送）
@@ -663,6 +664,8 @@ fun MainWindowScreen(
     // SP-5001 文件传输 Tab 参数
     transferCenter: TransferCenter = TransferCenter { _, _ -> },
     onFileTransferLog: (String, Int) -> Unit = { _, _ -> },
+    /** 文件传输 Tab：PC 本地树右键「查看 APK 信息」（APK Helper），参数为本机 APK 绝对路径 */
+    onCheckApkInfo: ((String) -> Unit)? = null,
     // P6 控制台 + Logcat 参数
     consoleLogFlow: MutableStateFlow<List<LogEntry>> = MutableStateFlow(emptyList()),
     logcatStream: LogcatStream = LogcatStream(),
@@ -809,6 +812,7 @@ fun MainWindowScreen(
                                     deviceIp = selectedDeviceIp,
                                     transferCenter = transferCenter,
                                     onLog = onFileTransferLog,
+                                    onCheckApkInfo = onCheckApkInfo,
                                     modifier = Modifier.fillMaxSize()
                                 )
                                 // 应用管理：工具条（搜索/seg 筛选/刷新）+ 行卡列表（SP-7001），

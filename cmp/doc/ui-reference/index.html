@@ -1630,6 +1630,13 @@ html[data-theme="light"] .mf-ops button.mf-close:hover{background:#dc2626;color:
                   </span>
                   <span class="a-text"><b>日志抓取</b><small>logcat 导出保存到电脑</small></span>
                 </button>
+                <!-- 查看APK信息：纯本地解析，不依赖设备在线（无 needDev 守卫） -->
+                <button class="card tile rise d4" id="actApkInfo" title="解析本机 APK 的包名/签名/权限">
+                  <span class="a-icon violet">
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 11a5.2 5.2 0 0 1 10.4 0v3.2a1.1 1.1 0 0 1-1.1 1.1H5.7a1.1 1.1 0 0 1-1.1-1.1z"/><path d="M6.8 6.6 5.6 4.7"/><path d="M12.8 6.6 14 4.7"/><path d="M7.8 9.3h.01"/><path d="M11.8 9.3h.01"/><path d="M17.2 14.5a2.9 2.9 0 1 0 0 5.8 2.9 2.9 0 0 0 0-5.8z"/><path d="M19.3 19.5 21.3 21.4"/></svg>
+                  </span>
+                  <span class="a-text"><b>查看APK信息</b><small>解析本机 APK 的包名/签名/权限</small></span>
+                </button>
               </div>
 
             </div>
@@ -2543,7 +2550,8 @@ var TILE_ANIMS = {
   actPush:      'anim-push',
   actPull:      'anim-pull',
   actTextInput: 'anim-text',
-  actLogCap:    'anim-logcap'
+  actLogCap:    'anim-logcap',
+  actApkInfo:   'anim-search'
 };
 Object.keys(TILE_ANIMS).forEach(function(id){
   var btn = document.getElementById(id);
@@ -2970,6 +2978,10 @@ function lcOpenConfig(){
 $('#actLogCap').addEventListener('click', function(){
   if (!guard()) return;
   lcOpenConfig();
+});
+/* 查看APK信息：纯本地解析，刻意不走 guard()（设备在线守卫） */
+$('#actApkInfo').addEventListener('click', function(){
+  toast('打开「APK信息一览」窗口（演示）', 'info');
 });
 $('#lcDirBrowse').addEventListener('click', function(){ toast('浏览系统目录（演示）', 'info'); });
 $('#lcPrefix').addEventListener('input', lcRenderPreview);

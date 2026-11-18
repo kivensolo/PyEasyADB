@@ -67,6 +67,9 @@ import com.easyadb.ui.dialogs.InstallOptions
 import com.easyadb.ui.dialogs.ScreenRecordDialog
 import com.easyadb.ui.dialogs.ScreenshotDialog
 import com.easyadb.ui.dialogs.LogCaptureDialog
+import com.easyadb.ui.dialogs.ApkHelperDialog
+import com.easyadb.core.apk.ApkParseResult
+import com.easyadb.core.apk.ApkParser
 import com.easyadb.ui.dialogs.ScreenRecordOptions
 import com.easyadb.core.adb.AppListLoader
 import com.easyadb.core.file.TransferCenter
@@ -241,6 +244,13 @@ fun main() {
         // LogcatCapture 宿主持有：弹窗开关不中断抓取进程生命周期，状态由 StateFlow 推送
         val logcatCapture = remember { LogcatCapture() }
         var showLogCaptureDialog by remember { mutableStateOf(false) }
+        // APK Helper 弹窗（SP-9004）：纯本地 APK 解析，两个入口共用同一份状态——
+        // 快捷操作「查看APK信息」卡（无初始文件，等用户拖入）与文件传输 PC 树右键
+        // （带 initialApkPath，开窗即解析）。解析结果/进行中同为宿主持有
+        var showApkHelperDialog by remember { mutableStateOf(false) }
+        var apkHelperInitialPath by remember { mutableStateOf<String?>(null) }
+        var apkParseResult by remember { mutableStateOf<ApkParseResult?>(null) }
+        var isParsingApk by remember { mutableStateOf(false) }
         // 上次日志抓取的目录/前缀（AppConfig.ini [LogCapture] 段持久化，对齐 Theme 写回模式）
         val lastCaptureDir = AppConfigManager.getOrDefault(LOGCAPTURE_SECTION, "Dir", defaultCaptureDir())
         val lastCapturePrefix = AppConfigManager.getOrDefault(LOGCAPTURE_SECTION, "Prefix", "")
@@ -675,7 +685,15 @@ fun main() {
                             if (r.success) packageFlow.value = r.data ?: emptyList()
                         }
                     },
-                    onFunctionItemClick = { item: FunctionItem, state: AppParamState ->
+                    onFunctionItemClick = lambda@{ item: FunctionItem, state: AppParamState ->
+                        // APK Helper 提前返回：纯本地 APK 文件解析，全程不触达设备，
+                        // 因此必须在设备守卫之前分流——否则未连接设备时点「查看APK信息」卡
+                        // 会被 currentOnlineDevice 拦下并冒「未选中设备」Toast
+                        if (item.action == "m_show_apk_helper_dialog") {
+                            apkHelperInitialPath = null
+                            showApkHelperDialog = true
+                            return@lambda
+                        }
                         // 缺参拦截（requireParam 配置驱动，逗号分隔多字段，对齐 H5 requirePkg）：
                         // 设备在线（H5 guard() 在前）前提下逐项校验，缺失字段对应输入框
                         // 全部抖动 + 控制台拼接提示，不进入执行/弹窗链路
@@ -826,6 +844,13 @@ fun main() {
                     // 文件传输 Tab（SP-5001）：宿主持有的传输任务中心 + 控制台回显
                     transferCenter = transferCenter,
                     onFileTransferLog = logAppender,
+                    // PC 本地树右键「查看 APK 信息」：带初始文件打开「APK信息一览」（SP-9004）
+                    onCheckApkInfo = { apkPath ->
+                        apkParseResult = null
+                        isParsingApk = false
+                        apkHelperInitialPath = apkPath
+                        showApkHelperDialog = true
+                    },
                     // P6 控制台 + Logcat 参数
                     consoleLogFlow = consoleLogFlow,
                     logcatStream = logcatStream,
@@ -1148,6 +1173,33 @@ fun main() {
                             AppConfigManager.set(LOGCAPTURE_SECTION, "Prefix", prefix)
                             AppConfigManager.save()
                         }
+                    )
+                }
+
+                // APK Helper 弹窗（SP-9004）：纯本地 APK 解析，解析在 IO 线程执行，
+                // 结果/进行中状态由宿主 state 驱动（弹窗内拖入新文件即重新解析）
+                if (showApkHelperDialog) {
+                    ApkHelperDialog(
+                        parseResult = apkParseResult,
+                        isParsing = isParsingApk,
+                        onDismiss = {
+                            showApkHelperDialog = false
+                            apkParseResult = null
+                            apkHelperInitialPath = null
+                        },
+                        onParse = { apkPath ->
+                            isParsingApk = true
+                            apkParseResult = null
+                            scope.launch {
+                                val result = ApkParser.parse(apkPath)
+                                apkParseResult = result
+                                isParsingApk = false
+                                val name = (result as? ApkParseResult.Success)
+                                    ?.info?.packageName.orEmpty().ifBlank { "未知包名" }
+                                logAppender("[APK解析] $name", 2)
+                            }
+                        },
+                        initialApkPath = apkHelperInitialPath
                     )
                 }
             }

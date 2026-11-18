@@ -26,7 +26,7 @@
 | 60 | 配置与持久化（INI/XML 配置、SQLite） | SP-6001 |
 | 70 | 应用管理（设备应用列表、搜索筛选、APK 提取） | SP-7001 |
 | 80 | 底部面板（控制台、实时日志 Tab 的面板本体） | SP-8001 |
-| 90 | 其他/通用（不属于以上领域的新功能） | SP-9002、SP-9003 |
+| 90 | 其他/通用（不属于以上领域的新功能） | SP-9002、SP-9003、SP-9004 |
 
 > 新领域不套用上表时，取最大领域码 +10 追加，并同步登记本表。
 
@@ -51,3 +51,4 @@
 | SP-9002 | [SP-9002-主窗口圆角与阴影DWM原生方案.md](SP-9002-主窗口圆角与阴影DWM原生方案.md) | 其他/通用 | 已实施 | 2026-10-16 | Win11 DWMWA_WINDOW_CORNER_PREFERENCE=ROUND 原生圆角+系统阴影，窗口即卡片；半径系统固定约 8px 不可自定义（四轮方案演进与否决原因归档于 §2），Win10 静默降级直角 |
 | SP-8001 | [SP-8001-控制台实现方案.md](SP-8001-控制台实现方案.md) | 底部面板 | 编写中 | 2026-10-31 | 主窗口底部控制台实现方案：§1 已落 createLogFlow 桥接设计（StateFlow 全量快照 + 函数类型最小权限写端，业务层零 Compose 依赖；2000→1500 锯齿裁剪；与 logcat 高频流 LogcatStream 的量级分界）；布局/自动滚动/选择兼容等着色等章节待完善 |
 | SP-9003 | [SP-9003-全局Toast轻提示.md](SP-9003-全局Toast轻提示.md) | 其他/通用 | 已实施 | 2026-11-04 | 全局 Toast 轻提示：用户操作直接失败冒顶部居中 Err Toast（ToastState+ToastHost，H5 .toast 对齐但位置反向同步为顶部居中），Main.kt uiFail 双写 30 处触发点（后台/轮询错误只进控制台），3 token 明暗两套，同屏上限 3 条 2.6s+0.3s 消隐 |
+| SP-9004 | [SP-9004-APK-Helper入口接入.md](SP-9004-APK-Helper入口接入.md) | 其他/通用 | 已实施 | 2026-11-18 | APK Helper 从「仅画廊可达」接回主程序：定位为纯本地文件工具故排除设备侧入口；双入口=快捷操作「查看APK信息」卡（无 isNeedDeviceOnline，宿主在 currentOnlineDevice 守卫前提前返回分流）+ 文件传输 PC 树 .apk 右键「查看 APK 信息」；ApkHelperDialog 增 initialApkPath（LaunchedEffect 以路径为键，开窗即解析）；遗留 aapt/apksigner PATH 依赖未做检测 |

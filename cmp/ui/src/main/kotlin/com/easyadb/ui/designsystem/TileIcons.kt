@@ -158,6 +158,22 @@ object EasyAdbTileIcons {
         )
     }
 
+    /** APK信息：安卓机器人（半圆头 + 双眼 + 天线）+ 右下放大镜（快捷操作「查看APK信息」卡） */
+    val ApkInfo: ImageVector by lazy {
+        iconOf(
+            name = "EasyAdbApkInfo",
+            stroke = listOf(
+                "M4.6 11a5.2 5.2 0 0 1 10.4 0v3.2a1.1 1.1 0 0 1-1.1 1.1H5.7a1.1 1.1 0 0 1-1.1-1.1z",
+                "M6.8 6.6 5.6 4.7",
+                "M12.8 6.6 14 4.7",
+                "M7.8 9.3h.01",
+                "M11.8 9.3h.01",
+                "M17.2 14.5a2.9 2.9 0 1 0 0 5.8 2.9 2.9 0 0 0 0-5.8z",
+                "M19.3 19.5 21.3 21.4"
+            )
+        )
+    }
+
     /** 电源：圆弧 + 竖线（HTML rk-pill 电源图标，按键模拟 Tab） */
     val Power: ImageVector by lazy {
         iconOf(
