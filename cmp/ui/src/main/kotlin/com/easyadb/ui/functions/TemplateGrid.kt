@@ -3,8 +3,10 @@
 package com.easyadb.ui.functions
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -120,6 +122,13 @@ fun TemplateGrid(
  * 通用功能小卡：shapeLg 描边卡 + 语义色图标块（accent 12% 底 + 25% 描边）
  * + 标题/副文案两行文本列。图标沿用 function_templates.xml 既有 PNG 资源
  * （不矢量化不染色）。
+ *
+ * **点击反馈不用 ripple**（对齐 H5 .tile：参照稿只有 hover 上浮 + 按下归位，
+ * 无 Material 波纹）：Material2 `Surface(onClick)` 会强制挂 ripple，改用普通
+ * Surface + `indication = null` 的 clickable，按下态以底色切换承担。
+ * 动机是性能——ripple 每帧重绘占用 EDT，与弹窗创建（ComposeScene/Skia surface
+ * 构建 + 首帧布局）重叠时，波纹卡顿成幻灯片而弹窗迟迟不出（对比实验实测：
+ * 关掉波纹后弹窗一次性流畅弹出）。
  */
 @Composable
 private fun FunctionCard(
@@ -130,18 +139,37 @@ private fun FunctionCard(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
+    val isPressed by interactionSource.collectIsPressedAsState()
     val accent = accentColor(item.accent, easyAdbColors)
+    // 按下态优先于 hover：底色再深一档，形成 静止 < 悬浮 < 按下 三层递进。
+    // 用 MiniBtnBgHover 而非 Selected——浅色主题 Selected(#E9F1FE) 比 Hover(#E6EDF7) 更浅，
+    // 会出现「按下反而变淡」的反向层次；MiniBtnBgHover 明暗两套都比 Hover 深一档
+    val background = when {
+        isDisabled -> easyAdbColors.Surface
+        isPressed -> easyAdbColors.MiniBtnBgHover
+        isHovered -> easyAdbColors.Hover
+        else -> easyAdbColors.Surface
+    }
 
     Surface(
-        onClick = onClick,
-        enabled = !isDisabled,
-        interactionSource = interactionSource,
-        modifier = modifier.heightIn(min = 76.dp),
+        modifier = modifier
+            .heightIn(min = 76.dp)
+            .clickable(
+                enabled = !isDisabled,
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
         shape = easyAdbTokens.shapeLg,
-        color = if (isHovered && !isDisabled) easyAdbColors.Hover else easyAdbColors.Surface,
+        color = background,
         border = BorderStroke(
             easyAdbTokens.strokeWidth,
-            if (isHovered && !isDisabled) easyAdbColors.Primary.copy(alpha = 0.5f) else easyAdbColors.Divider
+            when {
+                isDisabled -> easyAdbColors.Divider
+                isPressed -> easyAdbColors.Primary
+                isHovered -> easyAdbColors.Primary.copy(alpha = 0.5f)
+                else -> easyAdbColors.Divider
+            }
         ),
         elevation = 0.dp
     ) {
@@ -176,21 +204,27 @@ private fun InstallApkCard(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
+    val isPressed by interactionSource.collectIsPressedAsState()
     var dragHover by remember { mutableStateOf(false) }
     val accent = accentColor(item.accent, easyAdbColors)
     val dashColor = when {
         dragHover -> easyAdbColors.Primary
+        isPressed -> easyAdbColors.Primary
         isHovered && !isDisabled -> easyAdbColors.Primary.copy(alpha = 0.5f)
         else -> easyAdbColors.Border
     }
     val strokeWidth = easyAdbTokens.strokeWidth
 
+    // 与 FunctionCard 同口径：不用 ripple（会与弹窗创建争抢 EDT），按下以底色承担
     Surface(
-        onClick = onClick,
-        enabled = !isDisabled,
-        interactionSource = interactionSource,
         modifier = modifier
             .heightIn(min = 76.dp)
+            .clickable(
+                enabled = !isDisabled,
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
             .apkDropTarget(
                 onDragHover = { dragHover = it },
                 onApkDropped = onApkDropped
@@ -198,6 +232,7 @@ private fun InstallApkCard(
         shape = easyAdbTokens.shapeLg,
         color = when {
             dragHover -> easyAdbColors.Primary.copy(alpha = 0.06f)
+            isPressed -> easyAdbColors.MiniBtnBgHover
             isHovered && !isDisabled -> easyAdbColors.Hover
             else -> easyAdbColors.Surface
         },
