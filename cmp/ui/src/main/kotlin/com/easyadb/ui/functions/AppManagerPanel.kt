@@ -56,9 +56,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -75,6 +73,7 @@ import com.easyadb.ui.designsystem.TextInputFocusTracker
 import com.easyadb.ui.designsystem.easyAdbColors
 import com.easyadb.ui.designsystem.easyAdbMonospace
 import com.easyadb.ui.designsystem.easyAdbTokens
+import com.easyadb.ui.designsystem.rememberSafeClipboard
 import kotlinx.coroutines.delay
 import kotlin.math.min
 
@@ -444,7 +443,7 @@ private fun AppRow(
     )
     val name = displayNameOf(app.packageName)
     val isSystem = app.type == "系统"
-    val clipboard = LocalClipboardManager.current
+    val copyText = rememberSafeClipboard()
     // 包名/路径静态色：TextHint 与 TextSecondary 的中间值（走查折中——TextHint 常显
     // 太淡、TextSecondary 常显偏深；hover 仍提亮到 TextSecondary 提示可点）
     val pkgPathResting = lerp(easyAdbColors.TextHint, easyAdbColors.TextSecondary, 0.5f)
@@ -521,7 +520,7 @@ private fun AppRow(
                     .hoverable(pkgInteraction)
                     .pointerHoverIcon(PointerIcon.Hand)
                     .clickable(interactionSource = pkgInteraction, indication = null) {
-                        clipboard.setText(AnnotatedString(app.packageName))
+                        copyText(app.packageName)
                     }
             )
             // APK 路径列（吃满剩余宽度，点击复制完整路径——单行省略下拖选拿不到全文）
@@ -540,7 +539,7 @@ private fun AppRow(
                     .hoverable(pathInteraction)
                     .pointerHoverIcon(PointerIcon.Hand)
                     .clickable(interactionSource = pathInteraction, indication = null) {
-                        clipboard.setText(AnnotatedString(app.apkPath))
+                        copyText(app.apkPath)
                     }
             )
             // 悬浮操作区（H5 .app-ops）：系统应用附「系统内置」盾牌徽标；所有应用均可「提取」

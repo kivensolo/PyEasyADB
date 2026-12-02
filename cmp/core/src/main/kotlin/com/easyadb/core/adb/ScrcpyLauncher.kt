@@ -2,6 +2,7 @@ package com.easyadb.core.adb
 
 import com.easyadb.core.config.AppPathsConfig
 import com.easyadb.core.log.AppLogger
+import com.easyadb.core.util.ToolBinaries
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -103,19 +104,11 @@ class ScrcpyLauncher {
         get() = File(AppPathsConfig.scrcpyPath, "scrcpy.exe")
 
     /**
-     * 搜索 scrcpy.exe，覆盖 Python 版的全部查找口径：
-     * 1. `{AppData}/tool/scrcpy-win64` —— AppPathsConfig.scrcpyPath（手动安装位）
-     * 2. `{AppData}/tools/scrcpy-win64` —— Python `Dependencies.ScrcpyChecker` 的自动下载位
-     * 3. 运行目录相对 `tool/scrcpy-win64` —— 对齐 Python `settings.SCRCPY_PATH` 的 BASE_PATH 相对路径；
-     *    `../`、`../../` 两级覆盖开发期三种工作目录（仓库根 / cmp / cmp:desktop-app）
+     * 搜索 scrcpy.exe。候选顺序（含设置指定路径优先）统一由
+     * [ToolBinaries.scrcpySearchPaths] 提供，设置页环境检测读同一份口径，
+     * 避免两处搜索规则分叉。
      */
-    fun findScrcpyExe(): File? = listOf(
-        primaryScrcpyExe,
-        File(AppPathsConfig.toolsPath, "scrcpy-win64/scrcpy.exe"),
-        File("tool/scrcpy-win64/scrcpy.exe"),
-        File("../tool/scrcpy-win64/scrcpy.exe"),
-        File("../../tool/scrcpy-win64/scrcpy.exe")
-    ).firstOrNull { it.isFile }
+    fun findScrcpyExe(): File? = ToolBinaries.findScrcpyExe()
 
     /** 二进制是否就绪（任一搜索位命中即可；不就绪时宿主展示手动下载指引） */
     fun isBinaryReady(): Boolean = findScrcpyExe() != null
@@ -234,7 +227,8 @@ class ScrcpyLauncher {
     private fun cleanupStaleForwards() {
         thread(isDaemon = true, name = "scrcpy-forward-cleanup") {
             runCatching {
-                val listProcess = ProcessBuilder("adb", "forward", "--list").start()
+                val listProcess = ProcessBuilder(ToolBinaries.rewriteArgs(listOf("adb", "forward", "--list")))
+                    .apply { ToolBinaries.applyEnv(this) }.start()
                 val lines = listProcess.inputStream.bufferedReader().readLines()
                 listProcess.waitFor(3, TimeUnit.SECONDS)
                 val stale = lines.filter { it.contains("scrcpy", ignoreCase = true) }
@@ -243,7 +237,11 @@ class ScrcpyLauncher {
                     val parts = line.trim().split(Regex("\\s+"))
                     if (parts.size >= 2) {
                         runCatching {
-                            ProcessBuilder("adb", "-s", parts[0], "forward", "--remove", parts[1])
+                            ProcessBuilder(
+                                ToolBinaries.rewriteArgs(
+                                    listOf("adb", "-s", parts[0], "forward", "--remove", parts[1])
+                                )
+                            ).apply { ToolBinaries.applyEnv(this) }
                                 .start().waitFor(3, TimeUnit.SECONDS)
                         }
                     }

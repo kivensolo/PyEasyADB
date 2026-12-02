@@ -3,6 +3,7 @@ package com.easyadb.core.adb
 import com.easyadb.core.log.AppLogger
 import com.easyadb.core.util.ExecResult
 import com.easyadb.core.util.ExecUtils
+import com.easyadb.core.util.ToolBinaries
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
@@ -127,7 +128,9 @@ class AdbExecutor {
         currentCmd = cmd
         logger.infoWithStamp(cmd)
         try {
-            val process = ProcessBuilder("adb", "-s", deviceIp, "exec-out", "screencap", "-p").start()
+            val process = ProcessBuilder(
+                ToolBinaries.rewriteArgs(listOf("adb", "-s", deviceIp, "exec-out", "screencap", "-p"))
+            ).apply { ToolBinaries.applyEnv(this) }.start()
             val stderrDeferred = async(Dispatchers.IO) {
                 process.errorStream.bufferedReader().use { it.readText() }
             }

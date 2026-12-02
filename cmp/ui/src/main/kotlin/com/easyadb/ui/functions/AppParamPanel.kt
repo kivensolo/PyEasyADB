@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -122,6 +123,7 @@ fun AppParamPanel(
     onPackageDelete: (String) -> Unit,
     onStateChanged: (AppParamState) -> Unit,
     shakeState: ParamShakeState,
+    selectedPackageState: SelectedPackageState,
     modifier: Modifier = Modifier
 ) {
     val prefs = remember { Preferences.userNodeForPackage(AppParamState::class.java) }
@@ -129,7 +131,7 @@ fun AppParamPanel(
     var activityClassPath by remember { mutableStateOf(prefs.get("activity_classpath", "")) }
     var action by remember { mutableStateOf(prefs.get("app_action", "")) }
     var extendParams by remember { mutableStateOf(prefs.get("extend_params", "")) }
-    var selectedPackage by remember { mutableStateOf("") }
+    val selectedPackage by selectedPackageState.packageName.collectAsState()
     var packageDropdownExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(activityClassPath, action, extendParams, selectedPackage) {
@@ -166,7 +168,7 @@ fun AppParamPanel(
                     Box {
                         CompactTextField(
                             value = selectedPackage,
-                            onValueChange = { selectedPackage = it },
+                            onValueChange = { selectedPackageState.set(it) },
                             placeholder = "输入或选择包名，回车添加",
                             shakeState = shakeState.pkg,
                             singleLine = true,
@@ -184,7 +186,7 @@ fun AppParamPanel(
                                         IconButton(
                                             onClick = {
                                                 onPackageDelete(selectedPackage)
-                                                selectedPackage = ""
+                                                selectedPackageState.clear()
                                             },
                                             modifier = Modifier.width(20.dp).height(20.dp)
                                         ) {
@@ -212,7 +214,7 @@ fun AppParamPanel(
                                 dbPackages.forEach { pkg ->
                                     DropdownMenuItem(
                                         onClick = {
-                                            selectedPackage = pkg
+                                            selectedPackageState.set(pkg)
                                             packageDropdownExpanded = false
                                         }
                                     ) {
@@ -228,7 +230,7 @@ fun AppParamPanel(
                                             IconButton(
                                                 onClick = {
                                                     onPackageDelete(pkg)
-                                                    if (selectedPackage == pkg) selectedPackage = ""
+                                                    if (selectedPackage == pkg) selectedPackageState.clear()
                                                 },
                                                 modifier = Modifier.width(24.dp).height(24.dp)
                                             ) {

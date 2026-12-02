@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.easyadb.core.adb.LogcatStream
+import com.easyadb.core.log.LogLevel
 import com.easyadb.ui.console.ConsolePanel
 import com.easyadb.ui.console.LogEntry
 import com.easyadb.ui.designsystem.AppIcons
@@ -67,7 +68,12 @@ fun EmbeddedConsoleHost(
     collapsed: Boolean,
     onToggleCollapse: () -> Unit,
     modifier: Modifier = Modifier,
-    defaultHeight: Dp = 260.dp
+    defaultHeight: Dp = 260.dp,
+    /** SP-6002 设置透传：实时日志默认级别 / 自动滚动、控制台字号 / 日志上限 */
+    lcLevel: LogLevel = LogLevel.DEBUG,
+    lcAuto: Boolean = true,
+    conFont: Int = 13,
+    logCap: Int = 1000
 ) {
     var currentHeight by remember { mutableStateOf(defaultHeight) }
     val density = LocalDensity.current
@@ -129,10 +135,14 @@ fun EmbeddedConsoleHost(
                     1 -> LogcatPanel(
                         deviceIp = deviceIp,
                         logcatStream = logcatStream,
+                        initialLevel = lcLevel,
+                        initialAutoScroll = lcAuto,
                         modifier = Modifier.fillMaxWidth()
                     )
                     else -> ConsolePanel(
                         logFlow = consoleLogFlow,
+                        fontSizePx = conFont,
+                        logLimit = logCap,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

@@ -71,6 +71,16 @@ class DevicesWatcher {
     }
 
     /**
+     * 以新间隔重启监控（SP-6002 设置弹窗「设备轮询间隔」变更时调用）。
+     * stop → start 两步：轮询间隔不可中途修改（while 循环内固定值），
+     * 重启间不丢失 devices 状态（_devices 保留，仅重建轮询协程）。
+     */
+    fun restart(intervalSeconds: Long, scope: CoroutineScope) {
+        stop()
+        start(intervalSeconds, scope)
+    }
+
+    /**
      * 强制在下次轮询时刷新（例如删除设备后）。
      */
     fun onDeviceDeleted() {

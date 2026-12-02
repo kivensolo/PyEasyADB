@@ -27,8 +27,9 @@ import com.easyadb.ui.designsystem.easyAdbColors
  *   [onItemClick]、「安装应用」虚线卡拖入 APK 经 [onApkDropped]、推送/拉取
  *   文件大卡经 [onFileItemClick]（携带设备路径）分发宿主）。
  *
- * 参数状态 [appParamState] 由宿主（MainWindowScreen）持有并传入——快捷操作
- * 功能卡执行与常用命令 Tab 的 {pkg} 模板共享同一份包名。
+ * 参数状态 [appParamState] 由宿主（MainWindowScreen）持有并传入——功能卡执行消费
+ * 其 [AppParamState.selectedPackage] 派生镜像；包名真源为 [selectedPackageState]
+ * （全局已选包名，参数卡输入框读写、常用命令 {pkg} 占位只读）。
  * [paramShakeState] 为缺参抖动入口：宿主校验包名/Action 缺失时触发参数卡
  * 对应输入框抖动（对齐 H5 pkgShake/#fAction shake）。
  *
@@ -43,6 +44,7 @@ fun FunctionPanel(
     onPackageAdd: (String) -> Unit,
     onPackageDelete: (String) -> Unit,
     paramShakeState: ParamShakeState,
+    selectedPackageState: SelectedPackageState,
     onItemClick: (FunctionItem, AppParamState) -> Unit,
     onFileItemClick: (FunctionItem, devicePath: String) -> Unit,
     onApkDropped: (String) -> Unit,
@@ -62,7 +64,8 @@ fun FunctionPanel(
                 onPackageAdd = onPackageAdd,
                 onPackageDelete = onPackageDelete,
                 onStateChanged = onParamStateChanged,
-                shakeState = paramShakeState
+                shakeState = paramShakeState,
+                selectedPackageState = selectedPackageState
             )
         }
 

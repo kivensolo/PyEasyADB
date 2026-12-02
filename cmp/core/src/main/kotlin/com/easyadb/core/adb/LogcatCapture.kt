@@ -1,6 +1,7 @@
 package com.easyadb.core.adb
 
 import com.easyadb.core.log.AppLogger
+import com.easyadb.core.util.ToolBinaries
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -79,8 +80,9 @@ class LogcatCapture {
             logger.infoWithStamp(cmd)
             try {
                 val process = ProcessBuilder(
-                    listOf("adb", "-s", deviceIp, "logcat") + opts
-                ).redirectOutput(ProcessBuilder.Redirect.to(targetFile)).start()
+                    ToolBinaries.rewriteArgs(listOf("adb", "-s", deviceIp, "logcat") + opts)
+                ).apply { ToolBinaries.applyEnv(this) }
+                    .redirectOutput(ProcessBuilder.Redirect.to(targetFile)).start()
                 currentProcess = process
                 drainSilently(process)
                 process.onExit().thenAccept {

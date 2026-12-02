@@ -1,6 +1,7 @@
 package com.easyadb.core.adb
 
 import com.easyadb.core.log.LogLevel
+import com.easyadb.core.util.ToolBinaries
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.awaitClose
@@ -125,6 +126,8 @@ class LogcatStream(
             } else {
                 command("sh", "-c", cmd)
             }
+            // 设置「运行环境」指定工具目录后前置到子进程 PATH（未配置时不变）
+            ToolBinaries.applyEnv(this)
         }
 
         val proc = processBuilder.start()

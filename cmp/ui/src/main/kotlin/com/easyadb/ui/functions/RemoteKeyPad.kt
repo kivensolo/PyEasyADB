@@ -78,7 +78,9 @@ fun RemoteKeyPad(
     items: List<FunctionItem>,
     onKeyClick: (FunctionItem) -> Unit,
     onCustomKey: (List<Int>) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** 「+」拼接逐条发送间隔毫秒（SP-6002 设置弹窗「逐条发送间隔」；提示文案与宿主 delay 共用） */
+    sendIntervalMs: Int = 200
 ) {
     // 按 XML 文案定位各键位功能项；缺失的键位不渲染（配置驱动的健壮性）
     val keyMap = remember(items) { items.associateBy { it.text } }
@@ -292,7 +294,7 @@ fun RemoteKeyPad(
                     }
                     Spacer(Modifier.height(11.dp))
                     Text(
-                        text = "键值通过 \"+\" 拼接可逐条发送，间隔 200ms",
+                        text = "键值通过 \"+\" 拼接可逐条发送，间隔 ${sendIntervalMs}ms",
                         fontSize = 11.5.sp,
                         fontFamily = easyAdbMonospace,
                         color = easyAdbColors.TextHint

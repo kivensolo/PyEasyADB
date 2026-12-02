@@ -87,12 +87,15 @@ data class LogEntry(
 @Composable
 fun ConsolePanel(
     logFlow: MutableStateFlow<List<LogEntry>>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** 日志字号 px（SP-6002 设置弹窗「控制台字号」；H5 conFont 12/13/14） */
+    fontSizePx: Int = 10,
+    /** 显示的日志上限行数（SP-6002 设置弹窗「控制台日志上限」；超出丢弃最早） */
+    logLimit: Int = 1000
 ) {
     val logs by logFlow.collectAsState()
     val listState = rememberLazyListState()
     var autoScroll by remember { mutableStateOf(true) }
-    val logLimit = 1000
 
     LaunchedEffect(logs.size) {
         if (autoScroll && logs.isNotEmpty()) {
@@ -187,7 +190,7 @@ fun ConsolePanel(
                     itemsIndexed(logs.takeLast(logLimit), key = { index, entry -> "${entry.timestamp}-${entry.message.hashCode()}-$index" }) { _, entry ->
                         Text(
                             text = "[${entry.timestamp}] ${entry.message}",
-                            fontSize = 10.sp,
+                            fontSize = fontSizePx.sp,
                             fontFamily = easyAdbMonospace,
                             color = logColor(entry.level),
                             maxLines = if ('\n' in entry.message) 16 else 3,

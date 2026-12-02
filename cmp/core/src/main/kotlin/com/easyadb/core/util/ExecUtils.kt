@@ -38,8 +38,12 @@ object ExecUtils {
                         command("sh", "-c", command)
                     }
                 } else {
-                    command(command.split(" "))
+                    // 直启形态：仅把首个工具 token 换成绝对路径（参数边界由 ProcessBuilder 处理）
+                    command(ToolBinaries.rewriteArgs(command.split(" ")))
                 }
+                // 设置「运行环境」指定工具目录后，把该目录前置到子进程 PATH；
+                // 未配置时不变（Python 版 addEnvVariable 同口径）
+                ToolBinaries.applyEnv(this)
             }
 
             val process = processBuilder.start()
@@ -87,8 +91,10 @@ object ExecUtils {
         workingDir: File? = null
     ): ExecResult = withContext(Dispatchers.IO) {
         try {
-            val process = ProcessBuilder(args).apply {
+            val process = ProcessBuilder(ToolBinaries.rewriteArgs(args)).apply {
                 workingDir?.let { directory(it) } // 设置启动时的当前工作目录(CWD)
+                // 设置「运行环境」指定工具目录后前置到子进程 PATH（未配置时不变）
+                ToolBinaries.applyEnv(this)
             }.start()
 
             // 并发读取 stdout / stderr，避免缓冲区写满导致死锁

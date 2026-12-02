@@ -29,6 +29,7 @@ import androidx.compose.material.Icon
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,8 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +48,7 @@ import com.easyadb.ui.designsystem.GradientButton
 import com.easyadb.ui.designsystem.easyAdbColors
 import com.easyadb.ui.designsystem.easyAdbMonospace
 import com.easyadb.ui.designsystem.easyAdbTokens
+import com.easyadb.ui.designsystem.rememberSafeClipboard
 
 /**
  * Copyright (c) 2026, 北京视达科科技有限责任公司 All rights reserved.
@@ -58,9 +58,12 @@ import com.easyadb.ui.designsystem.easyAdbTokens
  *              seg 分组按钮（包信息/显示/系统/网络/关于）+ 右侧操作提示；
  *              下方为当前分组的命令行卡片列表，每张卡含「标题/描述（200dp）
  *              + mono 命令条（hover 描边提亮）+ 复制/执行操作区」。
- *              命令模板 {pkg} 占位符自动取快捷操作参数卡的包名（空则
- *              com.example.app）；复制写入系统剪贴板并回调宿主记录日志；
- *              执行回调宿主按当前设备组装 adb 命令、回显输出至内嵌控制台。
+ *              命令模板 {pkg} 占位符取全局已选包名 [selectedPackage]：已选时
+ *              命令条显示填充后的完整命令，未选时显示字面量 <package>；含 {pkg}
+ *              的行在未选包名时点「执行」/「复制」不动作、改调 [onMissingPackage]
+ *              冒 Err Toast 拦截（不含 {pkg} 的无参命令不受影响）。复制写入系统
+ *              剪贴板并回调宿主记录日志；执行回调宿主按当前设备组装 adb 命令、
+ *              回显输出至内嵌控制台。
  */
 
 /** 常用命令模板：title/desc 为展示文案，cmd 为 adb 命令模板（{pkg} 占位符） */
@@ -78,13 +81,13 @@ private val CMD_CATEGORIES = listOf(
     CmdCategory(
         "包信息", listOf(
             CmdTemplate(
-                "选中应用版本信息", "使用参数区「包名」查询版本",
+                "选中应用版本信息", "使用快捷操作 Tab「包名」查询版本",
                 "adb shell dumpsys package {pkg} | grep -E \"versionName|versionCode\""
             ),
             CmdTemplate("所有应用包信息", "列出全部应用及其 APK 路径", "adb shell pm list packages -f"),
             CmdTemplate("第三方应用列表", "仅列出用户安装的第三方应用", "adb shell pm list packages -3"),
             CmdTemplate("系统应用列表", "仅列出系统内置应用", "adb shell pm list packages -s"),
-            CmdTemplate("应用安装路径", "使用参数区「包名」查询 APK 路径", "adb shell pm path {pkg}")
+            CmdTemplate("应用安装路径", "使用快捷操作 Tab「包名」查询 APK 路径", "adb shell pm path {pkg}")
         )
     ),
     CmdCategory(
@@ -130,8 +133,11 @@ private val CMD_CATEGORIES = listOf(
     )
 )
 
-/** {pkg} 占位符缺省包名（对齐 H5 fillTpl：参数区包名为空时回退） */
-private const val DEFAULT_PKG = "com.example.app"
+/** 命令模板包名占位符 */
+private const val PKG_TOKEN = "{pkg}"
+
+/** 未选包名时 {pkg} 的字面量显示 */
+private const val PKG_PLACEHOLDER = "<package>"
 
 /** H5 .seg button{transition:.15s}：仅非选中项 hover 提亮时渐变，选中切换瞬切 */
 private const val SEG_TRANSITION_MS = 150
@@ -139,20 +145,23 @@ private const val SEG_TRANSITION_MS = 150
 /**
  * 常用命令面板。
  *
- * @param packageName 参数区包名（{pkg} 占位符替换来源，空则用缺省包名）
+ * @param selectedPackage 全局已选包名真源（{pkg} 占位符填充与空值拦截判定）
  * @param onRunCommand 执行命令（已填充 {pkg} 的完整命令，宿主定向到当前设备）
  * @param onCopyCommand 命令已复制到剪贴板（宿主记录控制台日志）
+ * @param onMissingPackage 含 {pkg} 的命令行在未选包名时点执行/复制的拦截回调
  */
 @Composable
 fun CommandsPanel(
-    packageName: String,
+    selectedPackage: SelectedPackageState,
     onRunCommand: (String) -> Unit,
     onCopyCommand: (String) -> Unit,
+    onMissingPackage: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val clipboard = LocalClipboardManager.current
+    val copyText = rememberSafeClipboard()
     var curCat by remember { mutableStateOf(0) }
-    val filledPkg = packageName.trim().ifEmpty { DEFAULT_PKG }
+    val pkg by selectedPackage.packageName.collectAsState()
+    val hasPkg = pkg.isNotBlank()
 
     Column(
         modifier = modifier
@@ -218,7 +227,7 @@ fun CommandsPanel(
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
-                    text = "点击「执行」运行命令，输出打印到下方控制台 · {pkg} 自动取参数区包名",
+                    text = "点击「执行」运行命令，输出打印到下方控制台 · {pkg} 取「快捷操作」参数卡包名，未选择时显示 <package>",
                     fontSize = 12.sp,
                     color = easyAdbColors.TextSecondary
                 )
@@ -227,16 +236,22 @@ fun CommandsPanel(
 
         // ── 命令行卡片列表（对齐 H5 cmd-list / cmd-row）──
         CMD_CATEGORIES[curCat].items.forEach { item ->
-            val cmd = item.cmd.replace("{pkg}", filledPkg)
+            // 仅含 {pkg} 的行受包名影响：无参命令原样展示/执行
+            val needsPkg = item.cmd.contains(PKG_TOKEN)
+            val pkgMissing = needsPkg && !hasPkg
+            val cmd = if (needsPkg) item.cmd.replace(PKG_TOKEN, if (hasPkg) pkg else PKG_PLACEHOLDER) else item.cmd
             CmdRow(
                 title = item.title,
                 desc = item.desc,
                 cmd = cmd,
+                placeholder = pkgMissing,
                 onCopy = {
-                    clipboard.setText(AnnotatedString(cmd))
-                    onCopyCommand(cmd)
+                    // 未选包名时拦截（不写剪贴板、不回显）；否则仅在真正写入后回显「已复制」
+                    if (pkgMissing) onMissingPackage() else if (copyText(cmd)) onCopyCommand(cmd)
                 },
-                onRun = { onRunCommand(cmd) }
+                onRun = {
+                    if (pkgMissing) onMissingPackage() else onRunCommand(cmd)
+                }
             )
         }
     }
@@ -245,6 +260,8 @@ fun CommandsPanel(
 /**
  * 命令行卡片（对齐 H5 .cmd-row）：标题/描述固定 200dp + mono 命令条
  * （weight 占满、单行省略）+ 复制/执行操作区；hover 时描边提亮为主色。
+ * [placeholder] 为 true 表示命令条展示的是未选包名时的 <package> 字面量，
+ * 命令文字用弱化色显示。
  */
 @Composable
 private fun CmdRow(
@@ -252,7 +269,8 @@ private fun CmdRow(
     desc: String,
     cmd: String,
     onCopy: () -> Unit,
-    onRun: () -> Unit
+    onRun: () -> Unit,
+    placeholder: Boolean = false
 ) {
     val rowInteraction = remember { MutableInteractionSource() }
     val hovered by rowInteraction.collectIsHoveredAsState()
@@ -297,7 +315,7 @@ private fun CmdRow(
                 text = cmd,
                 fontSize = 12.sp,
                 fontFamily = easyAdbMonospace,
-                color = easyAdbColors.PrimaryLight,
+                color = if (placeholder) easyAdbColors.TextHint else easyAdbColors.PrimaryLight,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier

@@ -3,6 +3,7 @@ package com.easyadb.desktop
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,6 +28,8 @@ import androidx.compose.ui.window.rememberWindowState
 import androidx.compose.ui.window.application
 import com.easyadb.core.config.AppConfigManager
 import com.easyadb.core.config.AppPathsConfig
+import com.easyadb.core.config.AppSettings
+import com.easyadb.core.config.AppSettingsManager
 import com.easyadb.core.config.FunctionItem
 import com.easyadb.core.config.FunctionTemplate
 import com.easyadb.core.config.MenuAction
@@ -36,6 +39,9 @@ import com.easyadb.core.database.DbManager
 import com.easyadb.core.device.DevicesWatcher
 import com.easyadb.core.log.AppLogger
 import com.easyadb.core.log.LogConfig
+import com.easyadb.core.log.LogLevel
+import com.easyadb.core.util.ToolBinaries
+import com.easyadb.core.util.ToolchainProbe
 import com.easyadb.core.adb.AdbExecutor
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
@@ -46,6 +52,7 @@ import com.easyadb.core.adb.MirrorState
 import com.easyadb.core.adb.ScrcpyLauncher
 import com.easyadb.platform.Win32Interop
 import com.easyadb.ui.designsystem.EasyAdbTheme
+import com.easyadb.ui.designsystem.LocalCopyErrorReporter
 import com.easyadb.ui.designsystem.ThemeMode
 import com.easyadb.ui.designsystem.ToastHost
 import com.easyadb.ui.designsystem.ToastState
@@ -62,15 +69,16 @@ import com.easyadb.ui.console.createLogFlow
 import com.easyadb.ui.dialogs.NewConnectDialog
 import com.easyadb.ui.dialogs.UninstallConfirmDialog
 import com.easyadb.ui.dialogs.TextInputDialog
+import com.easyadb.ui.dialogs.ApkHelperDialog
+import com.easyadb.core.apk.ApkParseResult
+import com.easyadb.core.apk.ApkParser
 import com.easyadb.ui.dialogs.InstallApkDialog
 import com.easyadb.ui.dialogs.InstallOptions
 import com.easyadb.ui.dialogs.ScreenRecordDialog
 import com.easyadb.ui.dialogs.ScreenshotDialog
 import com.easyadb.ui.dialogs.LogCaptureDialog
-import com.easyadb.ui.dialogs.ApkHelperDialog
-import com.easyadb.core.apk.ApkParseResult
-import com.easyadb.core.apk.ApkParser
 import com.easyadb.ui.dialogs.ScreenRecordOptions
+import com.easyadb.ui.dialogs.SettingsDialog
 import com.easyadb.core.adb.AppListLoader
 import com.easyadb.core.file.TransferCenter
 import kotlinx.coroutines.CoroutineScope
@@ -81,6 +89,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.concurrent.thread
 import org.jetbrains.skia.Image
 import java.awt.Frame
@@ -99,6 +108,11 @@ private val REMOVED_MENU_ACTIONS = setOf(
 )
 
 fun main() {
+    // ── Step 0: AWT 中文字体配置 ──
+    // 必须最先执行：FontConfiguration 在首次 AWT 初始化时定稿，之后再设属性无效。
+    // 生成目录用手动 mkdirs 的进程临时目录，不依赖后面才初始化的日志路径。
+    val awtFontPatchResult = AwtFontConfigPatch.apply(File(AppPathsConfig.tempPath))
+
     // ── Step 1: Logging ──
     val logsDir = File(AppPathsConfig.logsPath).apply { mkdirs() }
     System.setProperty(
@@ -111,6 +125,7 @@ fun main() {
     val appLogger = AppLogger(LogConfig(name = "EasyADB", logDir = logsDir.absolutePath))
     appLogger.info { "EasyADB CMP v2.0.0 - P4 Device/Command Tree active" }
     appLogger.info { "AppData dir: ${AppPathsConfig.localAppDataPath}" }
+    awtFontPatchResult?.let { appLogger.info { it } }
 
     // ── Step 2: Config ──
     // 用户配置落可写位置（%LOCALAPPDATA%/EasyADB/data/AppConfig.ini），承载运行时设置
@@ -122,6 +137,18 @@ fun main() {
     val seedStream = Thread.currentThread().contextClassLoader
         .getResourceAsStream("/config/AppConfig.ini")
     AppConfigManager.initialize(userConfigFile, seedFile.takeIf { it.exists() }, seedStream)
+    // SP-6002：设置数据层加载（[Settings] 段 + [General] Theme），此后 AppSettingsManager.settings
+    // 即真实持久化值；副作用接线（轮询/主题/控制台参数）在 application 作用域内读取
+    AppSettingsManager.load()
+    // 运行环境：按设置把 adb / aapt / apksigner / scrcpy 解析成绝对路径写入 ToolBinaries，
+    // 此后所有命令统一走该入口；未配置或配置失效时回落裸工具名（系统 PATH），行为不变
+    AppSettingsManager.settings.value.let { s ->
+        ToolchainProbe.applyConfiguration(s.platformToolsDir, s.buildToolsDir, s.scrcpyDir)
+        appLogger.info {
+            "Toolchain: adb=${ToolBinaries.adb}, aapt=${ToolBinaries.aapt}, " +
+                "apksigner=${ToolBinaries.apksigner}, scrcpy=${ToolBinaries.scrcpyExe?.absolutePath ?: "未找到"}"
+        }
+    }
 
     // 主题初始态：读 [General] Theme（system|light|dark），缺省跟随系统
     val initialThemeMode = ThemeMode.fromConfigValue(
@@ -152,9 +179,12 @@ fun main() {
     }
 
     // ── Step 4: Device Watcher ──
+    // 轮询间隔读设置（SP-6002「设备轮询间隔」，pollMs ms → 秒；变更时 application 作用域
+    // LaunchedEffect 内 watcher.restart）
     val watcher = DevicesWatcher()
-    watcher.start(intervalSeconds = 2, scope = scope)
-    appLogger.info { "DevicesWatcher started" }
+    val initialPollSeconds = AppSettingsManager.settings.value.pollMs / 1000L
+    watcher.start(intervalSeconds = initialPollSeconds, scope = scope)
+    appLogger.info { "DevicesWatcher started (interval=${initialPollSeconds}s)" }
 
     // ── Step 5: Load menu & function configs (优先从 classpath 加载) ──
     // CMP 菜单精简（menus_ui.xml 默认内置文件保留供 Python 版使用，加载后剔除）：
@@ -189,12 +219,20 @@ fun main() {
         val stream = Thread.currentThread().contextClassLoader.getResourceAsStream("logo.png")
         stream?.use { BitmapPainter(Image.makeFromEncoded(it.readBytes()).toComposeImageBitmap()) }
     } catch (_: Exception) { null }
+    // 托盘图标（SP-6002「关闭时最小化到托盘」）：ImageIO 同步读（TrayIcon 需 AWT Image，
+    // Toolkit.createImage 为异步加载不可直接用）
+    val trayImage: java.awt.Image? = try {
+        val stream = Thread.currentThread().contextClassLoader.getResourceAsStream("logo.png")
+        stream?.use { javax.imageio.ImageIO.read(it) }
+    } catch (_: Exception) { null }
 
     // ── UI ──
     application {
         val onlineDevices by watcher.devices.collectAsState(initial = emptyList())
         val dbDevices by dbDevicesFlow.asStateFlow().collectAsState()
         val dbPackages by packageFlow.asStateFlow().collectAsState(initial = emptyList())
+        // SP-6002 设置状态：StateFlow 订阅驱动 UI 即时生效（轮询重启/主题切换副作用见下）
+        val appSettings by AppSettingsManager.settings.collectAsState()
         var selectedDeviceIp by remember { mutableStateOf<String?>(null) }
         // 右键"备注设置"要编辑的目标设备；非 null 时弹出 DeviceAliasEditDialog。
         var aliasEditTarget by remember { mutableStateOf<com.easyadb.core.database.DeviceRecord?>(null) }
@@ -244,6 +282,8 @@ fun main() {
         // LogcatCapture 宿主持有：弹窗开关不中断抓取进程生命周期，状态由 StateFlow 推送
         val logcatCapture = remember { LogcatCapture() }
         var showLogCaptureDialog by remember { mutableStateOf(false) }
+        // 设置弹窗（SP-6002，齿轮触发，非模态独立窗口）
+        var showSettingsDialog by remember { mutableStateOf(false) }
         // APK Helper 弹窗（SP-9004）：纯本地 APK 解析，两个入口共用同一份状态——
         // 快捷操作「查看APK信息」卡（无初始文件，等用户拖入）与文件传输 PC 树右键
         // （带 initialApkPath，开窗即解析）。解析结果/进行中同为宿主持有
@@ -305,15 +345,57 @@ fun main() {
         }
 
         // ── 主题三态（P11）：跟随系统/浅色/深色，菜单「工具」下切换，选择即写回配置 ──
+        // SP-6002：主题收敛到 AppSettings.theme 单一数据源——菜单链路与设置弹窗链路
+        // 都写 AppSettingsManager.update（其内部冗余写 [General] Theme 保持既有读写兼容），
+        // 再由下方 LaunchedEffect 单向同步回 themeMode
         var themeMode by remember { mutableStateOf(initialThemeMode) }
         val applyThemeMode: (ThemeMode) -> Unit = { mode ->
             themeMode = mode
-            AppConfigManager.set(AppConfigManager.GENERAL_SECTION, "Theme", mode.configValue)
-            if (AppConfigManager.save()) {
-                appLogger.info { "Theme switched: ${mode.configValue}" }
-            } else {
-                appLogger.warn { "Theme switched to ${mode.configValue} but config save failed" }
+            val s = AppSettingsManager.settings.value
+            if (s.theme != mode.configValue) {
+                if (!AppSettingsManager.update(s.copy(theme = mode.configValue))) {
+                    appLogger.warn { "Theme switched to ${mode.configValue} but config save failed" }
+                } else {
+                    appLogger.info { "Theme switched: ${mode.configValue}" }
+                }
             }
+        }
+        // 设置弹窗改主题 → 反向同步 themeMode（菜单/弹窗两条链路共用单一路径）
+        LaunchedEffect(appSettings.theme) {
+            val mode = ThemeMode.fromConfigValue(appSettings.theme)
+            if (mode != themeMode) themeMode = mode
+        }
+        // 设备轮询间隔变更 → watcher 重启（间隔在 while 循环内固定，不可中途改）
+        LaunchedEffect(appSettings.pollMs) {
+            val seconds = appSettings.pollMs / 1000L
+            watcher.restart(intervalSeconds = seconds, scope = scope)
+            appLogger.info { "DevicesWatcher restarted (interval=${seconds}s)" }
+        }
+        // 运行环境目录变更 → 重新解析工具绝对路径（设置弹窗内改目录即时生效，无需重启）。
+        // 放在 IO 探测：PATH 逐目录扫描可能较慢；结果写回 ToolBinaries 供全部命令入口读取。
+        // 首帧跳过：启动时已在 main() 中按持久化设置解析过一次，此处只需响应后续变更
+        val toolchainApplied = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+        LaunchedEffect(
+            appSettings.platformToolsDir,
+            appSettings.buildToolsDir,
+            appSettings.scrcpyDir
+        ) {
+            // 首次组合跳过：启动时已在 main() 按持久化设置解析过一次，避免重复探测与重复日志；
+            // 之后任何变更（含改回留空）都重新解析，保证「清除配置」同样即时生效
+            if (!toolchainApplied.getAndSet(true)) return@LaunchedEffect
+            withContext(Dispatchers.IO) {
+                ToolchainProbe.applyConfiguration(
+                    appSettings.platformToolsDir,
+                    appSettings.buildToolsDir,
+                    appSettings.scrcpyDir
+                )
+            }
+            logAppender(
+                "[运行环境] adb=${ToolBinaries.adb} · aapt=${ToolBinaries.aapt} · " +
+                    "apksigner=${ToolBinaries.apksigner} · " +
+                    "scrcpy=${ToolBinaries.scrcpyExe?.absolutePath ?: "未找到"}",
+                2
+            )
         }
         val darkTheme = when (themeMode) {
             ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -360,11 +442,21 @@ fun main() {
             }
         }
 
+        // 托盘挂钩（SP-6002「关闭时最小化到托盘」）：trayManager 只能在 Window content 作用域
+        // 内创建（需 composeWindow 引用），而 closeApp 与 Window 参数都要用到它——经两个
+        // holder 后置注入。closeRequestHolder：关闭分流（托盘已装则最小化，否则退出）；
+        // trayCleanupHolder：退出前卸载托盘图标
+        val closeRequestHolder = remember { mutableStateOf<(() -> Unit)?>(null) }
+        val trayCleanupHolder = remember { mutableStateOf<(() -> Unit)?>(null) }
+
         // undecorated 窗口的统一关闭入口（头栏关闭按钮与系统 onCloseRequest 共用一套清理）。
         // 四个清理步骤各自 runCatching 隔离（2026-10-31 僵尸进程实测定因：scrcpyLauncher.stop()
         // 抛 NoClassDefFoundError 直接把 exitApplication() 顶掉，main 卡 application runBlocking，
         // 关闭钮永久失效）——单步失败只记日志并继续后续清理，不阻断退出链路
         val closeApp: () -> Unit = {
+            // 托盘图标卸载放最前：即便后续清理某步失手，也不留通知区残影
+            runCatching { trayCleanupHolder.value?.invoke() }
+                .onFailure { appLogger.error { "closeApp: tray cleanup failed: ${it.message}" } }
             runCatching { watcher.stop() }
                 .onFailure { appLogger.error { "closeApp: watcher.stop failed: ${it.message}" } }
             // 终结 scrcpy 镜像：嵌入模式的进程设计为跨 Tab 存活，但应用退出必须带走，
@@ -413,7 +505,8 @@ fun main() {
         }
 
         Window(
-            onCloseRequest = closeApp,
+            // 关闭分流：托盘已安装则最小化到托盘，否则走完整退出链路（SP-6002）
+            onCloseRequest = { closeRequestHolder.value?.invoke() ?: closeApp() },
             // 显式默认尺寸：平台默认 ~800x600 下侧栏过窄；1280x800 时侧栏 0.25 ≈ 320px，
             // 对齐 H5 参照稿 .sidebar 的 318px 设计宽度
             state = rememberWindowState(width = 1280.dp, height = 800.dp),
@@ -452,8 +545,44 @@ fun main() {
                     composeWindow.extendedState =
                         if (maximized) Frame.NORMAL else Frame.MAXIMIZED_BOTH
                 },
-                close = closeApp
+                close = { closeRequestHolder.value?.invoke() ?: closeApp() }
             )
+            // ── 系统托盘（SP-6002 minToTray） ──
+            // 托盘可用性看 logo 资源是否读到；不可用（无资源/系统不支持/添加失败）时
+            // minToTray 开关自动降级为直接退出，不影响关闭行为
+            val trayManager = remember { trayImage?.let { TrayManager(it) } }
+            LaunchedEffect(trayManager) {
+                trayManager?.setCallbacks(
+                    onRestore = { TrayManager.restoreFrame(composeWindow) },
+                    onExit = closeApp
+                )
+            }
+            LaunchedEffect(appSettings.minToTray, trayManager) {
+                val tm = trayManager ?: return@LaunchedEffect
+                if (appSettings.minToTray) {
+                    if (!tm.install()) {
+                        appLogger.warn { "Tray install failed (unsupported or AWTException)" }
+                    }
+                } else {
+                    tm.uninstall()
+                }
+            }
+            // 提示只弹一次（每次进程生命周期）：避免反复最小化时控制台刷屏
+            val trayHintShown = remember { mutableStateOf(false) }
+            val requestClose: () -> Unit = {
+                if (appSettings.minToTray && trayManager?.isInstalled == true) {
+                    TrayManager.minimizeFrame(composeWindow)
+                    if (!trayHintShown.value) {
+                        trayHintShown.value = true
+                        logAppender("[提示] EasyADB 已最小化到系统托盘，托盘图标可恢复窗口或退出", 2)
+                    }
+                } else {
+                    closeApp()
+                }
+            }
+            // 后置注入：Window 参数与 closeApp 都早于本作用域执行，经 holder 回填
+            closeRequestHolder.value = requestClose
+            trayCleanupHolder.value = { trayManager?.uninstall() }
             // Win11 系统原生圆角：DWMWA_WINDOW_CORNER_PREFERENCE=33 → DWMWCP_ROUND=2
             // （系统按 Win11 标准把窗口四角做圆 + 自带系统阴影，不依赖桌面背景）
             LaunchedEffect(Unit) {
@@ -649,6 +778,9 @@ fun main() {
 
                 // 满窗 Box：主内容 + 新建连接浮层（浮层须盖在全部内容之上，对齐 H5 #modalDevice）
                 Box(modifier = Modifier.fillMaxSize()) {
+                // 剪贴板失败提示注入（SP-9006）：各面板复制统一走 rememberSafeClipboard，
+                // 失败经此通道落到全局 Toast，不再静默（Windows 剪贴板可能被其他进程独占）
+                CompositionLocalProvider(LocalCopyErrorReporter provides { msg -> uiFail(msg) }) {
                 MainWindowScreen(
                     modifier = Modifier.fillMaxSize(),
                     menuConfigs = menuConfigsForDisplay,
@@ -751,16 +883,17 @@ fun main() {
                             }
                         }
                     },
-                    // 按键模拟 Tab：自定义 KEYCODE 键值（"+" 拼接逐条发送，间隔 200ms，同 H5 稿）
+                    // 按键模拟 Tab：自定义 KEYCODE 键值（"+" 拼接逐条发送，间隔读设置 SP-6002）
                     onCustomKey = { keycodes: List<Int> ->
                         val deviceIp = currentOnlineDevice()
                         if (deviceIp != null) {
+                            val intervalMs = appSettings.interval
                             scope.launch {
                                 if (keycodes.size > 1) {
-                                    logAppender("> adb shell input keyevent ${keycodes.joinToString("+")}（逐条发送 · 间隔 200ms）", 2)
+                                    logAppender("> adb shell input keyevent ${keycodes.joinToString("+")}（逐条发送 · 间隔 ${intervalMs}ms）", 2)
                                 }
                                 keycodes.forEachIndexed { index, kc ->
-                                    if (index > 0) delay(200)
+                                    if (index > 0) delay(intervalMs.toLong())
                                     val cmd = "adb -s $deviceIp shell input keyevent $kc"
                                     logAppender("> $cmd", 2)
                                     val result = adbExecutor.execAdbCmd(cmd)
@@ -797,6 +930,8 @@ fun main() {
                     onCopyCommand = { cmd: String ->
                         logAppender("命令已复制到剪贴板：$cmd", 2)
                     },
+                    // 常用命令 Tab：含 {pkg} 的命令行未选包名时拦截执行/复制
+                    onMissingPackage = { uiFail("请先在「快捷操作」Tab 选择包名") },
                     // P12 新增回调：安装卡拖入 APK 直接安装 + 文件传输 + chips 联动
                     onApkDropped = { apkPath ->
                         val deviceIp = currentOnlineDevice()
@@ -906,8 +1041,16 @@ fun main() {
                         scrcpyLauncher.stop()
                         logAppender("[镜像] 已请求关闭实时预览", 2)
                     },
-                    windowControls = windowControls
+                    windowControls = windowControls,
+                    // SP-6002：齿轮打开设置弹窗 + 控制台区设置透传
+                    onOpenSettings = { showSettingsDialog = true },
+                    lcLevel = LogLevel.fromShortName(appSettings.lcLevel),
+                    lcAuto = appSettings.lcAuto,
+                    conFont = appSettings.conFont,
+                    logCap = appSettings.logCap,
+                    sendIntervalMs = appSettings.interval
                 )
+                }
 
                 // 备注设置弹窗（对齐 Python device_alis_edit_dialog）
                 aliasEditTarget?.let { target ->
@@ -1177,7 +1320,7 @@ fun main() {
                 }
 
                 // APK Helper 弹窗（SP-9004）：纯本地 APK 解析，解析在 IO 线程执行，
-                // 结果/进行中状态由宿主 state 驱动（弹窗内拖入新文件即重新解析）
+// 结果/进行中状态由宿主 state 驱动（弹窗内拖入新文件即重新解析）
                 if (showApkHelperDialog) {
                     ApkHelperDialog(
                         parseResult = apkParseResult,
@@ -1200,6 +1343,39 @@ fun main() {
                             }
                         },
                         initialApkPath = apkHelperInitialPath
+                    )
+                }
+
+                // 设置弹窗（SP-6002，齿轮触发）——非模态独立窗口；副作用经宿主统一执行：
+                // update 落盘（StateFlow 驱动轮询重启/主题切换/控制台参数即时生效）
+                if (showSettingsDialog) {
+                    SettingsDialog(
+                        settings = appSettings,
+                        onSettingsChange = { newSettings ->
+                            if (!AppSettingsManager.update(newSettings)) {
+                                appLogger.warn { "Settings update: config save failed" }
+                            }
+                        },
+                        onReset = {
+                            if (!AppSettingsManager.update(AppSettings.DEFAULTS)) {
+                                appLogger.warn { "Settings reset: config save failed" }
+                            }
+                            logAppender("[设置] 已恢复默认设置", 2)
+                        },
+                        onClose = { showSettingsDialog = false },
+                        appVersion = "v2.0.0",
+                        dataDir = AppPathsConfig.localAppDataPath,
+                        onOpenDataDir = {
+                            try {
+                                java.awt.Desktop.getDesktop().open(File(AppPathsConfig.localAppDataPath))
+                                logAppender("[设置] 已打开数据目录：${AppPathsConfig.localAppDataPath}", 2)
+                            } catch (e: Exception) {
+                                uiFail("[设置] 打开数据目录失败：${e.message}")
+                            }
+                        },
+                        onCheckUpdate = {
+                            logAppender("[设置] 检查更新：当前已是最新版本 v2.0.0（自动更新未接入）", 2)
+                        }
                     )
                 }
             }

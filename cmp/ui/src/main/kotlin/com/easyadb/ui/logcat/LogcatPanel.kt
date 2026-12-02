@@ -82,7 +82,6 @@ import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.isCtrlPressed as pointerIsCtrlPressed
 import androidx.compose.ui.input.pointer.isShiftPressed as pointerIsShiftPressed
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -104,6 +103,7 @@ import com.easyadb.ui.designsystem.easyAdbMonospace
 import com.easyadb.ui.designsystem.easyAdbTokens
 import com.easyadb.ui.designsystem.EmptyState
 import com.easyadb.ui.designsystem.logColor
+import com.easyadb.ui.designsystem.rememberSafeClipboard
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -135,7 +135,11 @@ import kotlin.math.roundToInt
 fun LogcatPanel(
     deviceIp: String?,
     logcatStream: LogcatStream,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** 初始过滤级别（SP-6002 设置弹窗「实时日志默认级别」V/D/I/W/E；面板内可随时切） */
+    initialLevel: LogLevel = LogLevel.DEBUG,
+    /** 初始自动滚动开关（SP-6002 设置弹窗「实时日志自动滚动」） */
+    initialAutoScroll: Boolean = true
 ) {
     val scope = rememberCoroutineScope()
     var logcatJob by remember { mutableStateOf<Job?>(null) }
@@ -144,7 +148,7 @@ fun LogcatPanel(
     // 不随缓冲总量（预算制下可达数万条）整表重建
     val logEntries = remember { mutableStateListOf<LogcatEntry>() }
     val listState = rememberLazyListState()
-    var autoScroll by remember { mutableStateOf(true) }
+    var autoScroll by remember { mutableStateOf(initialAutoScroll) }
     // 累计接收行数：缓冲满后进入稳态（淘汰数==新增数）时列表 size 不再变化，
     // 自动滚动跟随需要靠它驱动
     var receivedCount by remember { mutableStateOf(0) }
@@ -160,7 +164,7 @@ fun LogcatPanel(
     // （对齐设备树 TreeItem 的同款右键模式）
     var contextMenuVisible by remember { mutableStateOf(false) }
     var contextMenuOffset by remember { mutableStateOf(IntOffset.Zero) }
-    val clipboard = LocalClipboardManager.current
+    val copyText = rememberSafeClipboard()
     // 滚动条 hover 状态：进入滚动条区域时给一条淡淡的轨道底色，突出可交互区域
     var scrollbarHovered by remember { mutableStateOf(false) }
     // ── 选区代际：防 SelectionContainer 悬空选区崩溃 ──
@@ -193,13 +197,11 @@ fun LogcatPanel(
 
     fun copyLineSelection() {
         val range = lineSelectRange() ?: return
-        clipboard.setText(
-            AnnotatedString(logEntries.filter { it.seq in range }.joinToString("\n") { it.raw })
-        )
+        copyText(logEntries.filter { it.seq in range }.joinToString("\n") { it.raw })
     }
 
     // 过滤状态
-    var selectedLevel by remember { mutableStateOf(LogLevel.DEBUG) }
+    var selectedLevel by remember { mutableStateOf(initialLevel) }
     var levelDropdownExpanded by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
 
@@ -786,9 +788,7 @@ fun LogcatPanel(
                                     }
                                     ContextMenuItemRow("复制日志（当前过滤视图）") {
                                         contextMenuVisible = false
-                                        clipboard.setText(
-                                            AnnotatedString(logEntries.joinToString("\n") { it.raw })
-                                        )
+                                        copyText(logEntries.joinToString("\n") { it.raw })
                                     }
                                     ContextMenuItemRow("清空日志") {
                                         contextMenuVisible = false

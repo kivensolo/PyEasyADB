@@ -3,6 +3,7 @@ package com.easyadb.core.adb
 import com.easyadb.core.log.AppLogger
 import com.easyadb.core.util.ExecResult
 import com.easyadb.core.util.ExecUtils
+import com.easyadb.core.util.ToolBinaries
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.isActive
@@ -53,6 +54,8 @@ class CmdExecutor {
                 } else {
                     command("sh", "-c", cmd)
                 }
+                // 设置「运行环境」指定工具目录后前置到子进程 PATH（未配置时不变）
+                ToolBinaries.applyEnv(this)
             }
 
             val process = processBuilder.start()

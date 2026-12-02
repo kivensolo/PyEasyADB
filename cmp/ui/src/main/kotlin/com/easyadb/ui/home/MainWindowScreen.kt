@@ -70,16 +70,18 @@ import com.easyadb.ui.functions.CommandsPanel
 import com.easyadb.ui.functions.FunctionPanel
 import com.easyadb.ui.functions.ParamShakeState
 import com.easyadb.ui.functions.RemoteKeyPad
+import com.easyadb.ui.functions.SelectedPackageState
 import com.easyadb.ui.mirror.MirrorPanel
+import com.easyadb.core.log.LogLevel
 import com.easyadb.ui.console.LogEntry
 import com.easyadb.ui.home.components.EmbeddedConsoleHost
-import com.easyadb.ui.home.components.MenuBarDropdown
 import com.easyadb.ui.home.components.SplitPane
 import com.easyadb.ui.home.components.WindowControls
 import com.easyadb.ui.home.components.tabSwitchTransition
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.prefs.Preferences
 import kotlin.math.roundToInt
 
 // ─────────────────────────────────────────────────────────
@@ -104,9 +106,10 @@ private fun AppTopBar(
     onToggleTheme: () -> Unit,
     menuConfigs: List<MenuConfig>,
     onMenuAction: (MenuAction) -> Unit,
-    windowControls: WindowControls
+    windowControls: WindowControls,
+    /** SP-6002：齿轮点击打开设置弹窗（原为展开精简菜单） */
+    onOpenSettings: () -> Unit
 ) {
-    var overflowOpen by remember { mutableStateOf(false) }
     // 顶栏垂直渐变底（对齐 HTML .titlebar：暗 #0e1626→#0c1320 / 浅 #ffffff→#f1f5fb）
     Surface(
         color = Color.Transparent,
@@ -176,45 +179,21 @@ private fun AppTopBar(
 
                 Spacer(Modifier.weight(1f))
 
-                // 设置齿轮按钮（H5 .wc：悬停圆角块，点击展开精简菜单）
-                Box {
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(easyAdbTokens.shapeMd)
-                            .hoverBackground()
-                            .clickable(interactionSource = null, indication = null) {
-                                overflowOpen = !overflowOpen
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = EasyAdbTileIcons.SettingsGear,
-                            contentDescription = "设置",
-                            tint = easyAdbColors.TextSecondary,
-                            modifier = Modifier.size(15.dp)
-                        )
-                    }
-                    MenuBarDropdown(
-                        expanded = overflowOpen,
-                        onDismissRequest = { overflowOpen = false }
-                    ) {
-                        menuConfigs.forEach { config ->
-                            // 组名小节头
-                            Text(
-                                text = config.name,
-                                fontSize = 10.sp,
-                                color = easyAdbColors.TextSecondary,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
-                            )
-                            config.actions.forEach { action ->
-                                MenuOverflowItem(action = action) {
-                                    overflowOpen = false
-                                    onMenuAction(action)
-                                }
-                            }
-                        }
-                    }
+                // 设置齿轮按钮（H5 .wc：悬停圆角块，点击打开设置弹窗——SP-6002）
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(easyAdbTokens.shapeMd)
+                        .hoverBackground()
+                        .clickable(interactionSource = null, indication = null, onClick = onOpenSettings),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = EasyAdbTileIcons.SettingsGear,
+                        contentDescription = "设置",
+                        tint = easyAdbColors.TextSecondary,
+                        modifier = Modifier.size(15.dp)
+                    )
                 }
 
                 // 明暗主题切换按钮（H5 themeToggle：暗色显太阳切浅色，浅色显月亮切暗色）
@@ -333,34 +312,6 @@ private suspend fun AwaitPointerEventScope.awaitObservedTap(
         val change = event.changes.firstOrNull { it.id == down.id } ?: continue
         if (!change.pressed) return downPos to change.position
         if ((change.position - downPos).getDistance() > viewConfiguration.touchSlop) return null
-    }
-}
-
-/** ⋮ 溢出菜单项：圆角行 chip + 悬浮底，与头栏语言一致。 */
-@Composable
-private fun MenuOverflowItem(action: MenuAction, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 6.dp, vertical = 1.dp)
-            .height(26.dp)
-            .clip(easyAdbTokens.shapeMd)
-            .hoverBackground()
-            .clickable(interactionSource = null, indication = null, onClick = onClick)
-            .padding(horizontal = 8.dp),
-        contentAlignment = Alignment.CenterStart
-    ) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(text = action.name, fontSize = 12.sp, modifier = Modifier.weight(1f))
-            if (action.shortcut.isNotBlank()) {
-                Text(
-                    text = action.shortcut,
-                    fontSize = 10.sp,
-                    color = easyAdbColors.TextSecondary,
-                    modifier = Modifier.padding(start = 24.dp)
-                )
-            }
-        }
     }
 }
 
@@ -589,7 +540,8 @@ private fun CurrentDeviceChip(
  *             └── EmbeddedConsoleHost (内嵌双 Tab 控制台：控制台|实时日志，可拖拽调高)
  * ```
  *
- * @param menuConfigs 菜单配置（从 menus_ui.xml 加载，收纳进头栏 ⋮ 溢出菜单）
+ * @param menuConfigs 菜单配置（从 menus_ui.xml 加载，主题三项经 menuConfigsForDisplay 追加「工具」组）
+ * @param onMenuAction 菜单项点击回调
  * @param onMenuAction 菜单项点击回调
  * @param dbDevices 数据库中的设备列表（含离线设备）
  * @param onlineDevices DevicesWatcher 实时推送的在线设备列表
@@ -611,7 +563,6 @@ private fun CurrentDeviceChip(
  * @param onExtractApk 应用管理 Tab：提取应用 APK（宿主 FileDialog 选保存路径 + adb pull）
  * @param transferCenter 文件传输 Tab：传输任务中心（宿主持有，切 Tab 传输不中断，SP-5001）
  * @param onFileTransferLog 文件传输 Tab：控制台回显（message + level）
- * @param onCheckApkInfo 文件传输 Tab：PC 本地树右键「查看 APK 信息」（APK Helper），参数为本机 APK 绝对路径
  * @param consoleLogFlow 控制台日志流（MutableStateFlow，支持清空操作）
  * @param logcatStream 设备 logcat 流管理器（控制启动/停止/过滤）
  * @param mirrorState 镜像状态（Idle / Connecting / Running，由宿主的 ScrcpyLauncher 推送）
@@ -621,6 +572,9 @@ private fun CurrentDeviceChip(
  * @param onMirrorStart 点击「开启实时预览」
  * @param onMirrorStop 点击「关闭实时预览」
  * @param windowControls 窗口控制能力（undecorated 窗口：头栏拖拽区 + 最小化/最大化/关闭），宿主注入
+ * @param onOpenSettings 齿轮点击打开设置弹窗（SP-6002）
+ * @param lcLevel/lcAuto/conFont/logCap SP-6002 设置透传（内嵌控制台区消费）
+ * @param sendIntervalMs SP-6002 设置透传（按键模拟逐条发送间隔提示）
  */
 @Composable
 fun MainWindowScreen(
@@ -655,6 +609,8 @@ fun MainWindowScreen(
     onRunCommand: (String) -> Unit = {},
     /** 常用命令 Tab：命令已复制到剪贴板（宿主记录控制台日志） */
     onCopyCommand: (String) -> Unit = {},
+    /** 常用命令 Tab：含 {pkg} 的命令行在未选包名时点执行/复制的拦截（宿主冒 Err Toast） */
+    onMissingPackage: () -> Unit = {},
     onApkDropped: (String) -> Unit = {},
     // SP-7001 应用管理 Tab 参数
     apps: List<AppListLoader.AppInfo> = emptyList(),
@@ -682,7 +638,16 @@ fun MainWindowScreen(
         minimize = {},
         toggleMaximize = {},
         close = {}
-    )
+    ),
+    /** SP-6002：齿轮点击打开设置弹窗 */
+    onOpenSettings: () -> Unit = {},
+    /** SP-6002 设置透传：实时日志默认级别 / 自动滚动、控制台字号 / 日志上限 */
+    lcLevel: LogLevel = LogLevel.DEBUG,
+    lcAuto: Boolean = true,
+    conFont: Int = 13,
+    logCap: Int = 1000,
+    /** SP-6002：按键模拟逐条发送间隔（RemoteKeyPad 提示文案展示） */
+    sendIntervalMs: Int = 200
 ) {
     // 内容区六 Tab 与内嵌控制台 Tab 状态（embeddedTab 提升到本层）
     var contentTab by remember { mutableStateOf(TAB_QUICK) }
@@ -698,6 +663,13 @@ fun MainWindowScreen(
     var embeddedTab by remember { mutableStateOf(0) }
     // 快捷操作参数卡状态提升到本层：功能卡执行与常用命令 Tab 的 {pkg} 模板共享包名
     var appParamState by remember { mutableStateOf(AppParamState()) }
+    // 全局已选包名真源（SP-2004）：参数卡包名输入框读写、常用命令 {pkg} 占位只读。
+    // 提升到本层持有，内容 Tab 经 AnimatedContent 切换销毁重建面板时包名不丢失。
+    // 与 AppParamPanel 的 Activity/Action/扩展参数共用同一 Preferences 节点，构造即读回
+    // 上次已选包名（重启默认选中），set/clear 即时落盘。
+    val selectedPackageState = remember {
+        SelectedPackageState(Preferences.userNodeForPackage(AppParamState::class.java))
+    }
     // 内嵌控制台区收缩状态（收缩后仅显示展开按钮条）
     var consoleCollapsed by remember { mutableStateOf(false) }
 
@@ -755,7 +727,8 @@ fun MainWindowScreen(
             onToggleTheme = onToggleTheme,
             menuConfigs = menuConfigs,
             onMenuAction = onMenuAction,
-            windowControls = windowControls
+            windowControls = windowControls,
+            onOpenSettings = onOpenSettings
         )
 
         SplitPane(
@@ -793,17 +766,19 @@ fun MainWindowScreen(
                             label = "contentTab"
                         ) { tab ->
                             when (tab) {
-                                // 常用命令：seg 分组 + 命令行卡片（{pkg} 取参数卡包名）
+                                // 常用命令：seg 分组 + 命令行卡片（{pkg} 取全局已选包名，未选显示 <package>）
                                 TAB_CMDS -> CommandsPanel(
-                                    packageName = appParamState.selectedPackage,
+                                    selectedPackage = selectedPackageState,
                                     onRunCommand = onRunCommand,
                                     onCopyCommand = onCopyCommand,
+                                    onMissingPackage = onMissingPackage,
                                     modifier = Modifier.fillMaxSize()
                                 )
                                 TAB_KEYS -> RemoteKeyPad(
                                     items = keysItems,
                                     onKeyClick = { item -> onFunctionItemClick(item, appParamState) },
                                     onCustomKey = onCustomKey,
+                                    sendIntervalMs = sendIntervalMs,
                                     modifier = Modifier.fillMaxSize()
                                 )
                                 // 文件传输：双栏 Device Explorer（SP-5001）——PC 本地树 + 设备树，
@@ -848,6 +823,7 @@ fun MainWindowScreen(
                                     onPackageAdd = onPackageAdd,
                                     onPackageDelete = onPackageDelete,
                                     paramShakeState = paramShakeState,
+                                    selectedPackageState = selectedPackageState,
                                     onItemClick = onFunctionItemClick,
                                     onFileItemClick = { item, _ ->
                                         if (item.action == "m_push_file" || item.action == "m_pull_file") {
@@ -863,7 +839,7 @@ fun MainWindowScreen(
                     }
 
                     Divider(color = easyAdbColors.Divider, thickness = 1.dp)
-                    // 内嵌控制台区（双 Tab + 拖拽调高 + 收缩/展开）
+                    // 内嵌控制台区（双 Tab + 拖拽调高 + 收缩/展开）；设置透传（SP-6002）
                     EmbeddedConsoleHost(
                         consoleLogFlow = consoleLogFlow,
                         logcatStream = logcatStream,
@@ -872,6 +848,10 @@ fun MainWindowScreen(
                         onSelectTab = { embeddedTab = it },
                         collapsed = consoleCollapsed,
                         onToggleCollapse = { consoleCollapsed = !consoleCollapsed },
+                        lcLevel = lcLevel,
+                        lcAuto = lcAuto,
+                        conFont = conFont,
+                        logCap = logCap,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
