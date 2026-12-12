@@ -23,7 +23,7 @@ class AppLogger(config: LogConfig = LogConfig()) {
     private val logger = KotlinLogging.logger(config.name)
     private val loggerName = config.name
     private val fileHandler: RollingFileHandler? = if (config.logDir.isNotBlank()) {
-        sharedHandler(config.logDir, config.maxBytes, config.backupCount)
+        sharedHandler(config.logDir, config.maxBytes, config.backupCount, config.retentionDays)
     } else {
         null
     }
@@ -62,9 +62,9 @@ class AppLogger(config: LogConfig = LogConfig()) {
         /** 目录 → 共享 handler（同目录多 logger 复用同一文件句柄与滚动状态） */
         private val sharedHandlers = ConcurrentHashMap<String, RollingFileHandler>()
 
-        private fun sharedHandler(logDir: String, maxBytes: Long, backupCount: Int): RollingFileHandler =
+        private fun sharedHandler(logDir: String, maxBytes: Long, backupCount: Int, retentionDays: Int): RollingFileHandler =
             sharedHandlers.computeIfAbsent(logDir) {
-                RollingFileHandler(basePath = logDir, maxBytes = maxBytes, backupCount = backupCount)
+                RollingFileHandler(basePath = logDir, maxBytes = maxBytes, backupCount = backupCount, retentionDays = retentionDays)
             }
 
         /** 全部共享 handler 关闭（应用退出时调用） */

@@ -6,6 +6,8 @@ data class LogConfig(
     val name: String = "EasyADB",
     val maxBytes: Long = 4 * 1024 * 1024,
     val backupCount: Int = 128,
+    /** 历史日志保留天数：跨天时删除 N 天前的 log_日期.log（含 .N 备份）；<=0 表示不清理 */
+    val retentionDays: Int = 30,
     val logDir: String = "",
     val level: LogLevel = LogLevel.DEBUG
 )

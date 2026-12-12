@@ -80,6 +80,8 @@ import java.awt.Cursor
  *              SP-6003 追加「运行环境」分组：platform-tools / build-tools /
  *              scrcpy 三项目录可选可清，右侧实时展示探测结果（命中路径 + 来源），
  *              探测在 IO 线程跑 ToolchainProbe 纯文件系统扫描。
+ *              2026-12-12 追加：原顶栏「帮助 → 查看日志」入口迁入「关于」分组
+ *              「日志文件」项（_logs ACTION，打开日志目录）。
  */
 @Composable
 fun SettingsDialog(
@@ -90,6 +92,7 @@ fun SettingsDialog(
     appVersion: String,
     dataDir: String,
     onOpenDataDir: () -> Unit,
+    onOpenLogsDir: () -> Unit,
     onCheckUpdate: () -> Unit
 ) {
     val c = easyAdbColors
@@ -363,6 +366,7 @@ fun SettingsDialog(
                                     SettingType.ACTION -> ActionControl(
                                         item = currentItem,
                                         onOpenDataDir = onOpenDataDir,
+                                        onOpenLogsDir = onOpenLogsDir,
                                         onCheckUpdate = onCheckUpdate,
                                         onRecheck = { probeRevision++ }
                                     )
@@ -740,6 +744,11 @@ private val SETTING_GROUPS = listOf(
                 SettingType.ACTION, options = listOf(SettingOption("open", "打开目录"))
             ),
             SettingItem(
+                "_logs", "日志文件",
+                "按天滚动的运行日志（log_日期.log）所在目录，排查问题时可快速打开查看。",
+                SettingType.ACTION, options = listOf(SettingOption("open", "打开日志目录"))
+            ),
+            SettingItem(
                 "_update", "检查更新", "检查是否有新版本可用。",
                 SettingType.ACTION, options = listOf(SettingOption("update", "检查更新"))
             )
@@ -919,6 +928,7 @@ private fun SettingItem.icon(): ImageVector = when (id) {
     "scrcpyDir" -> EasyAdbTileIcons.Monitor
     "_version" -> AppIcons.Info
     "_dataDir" -> EasyAdbTileIcons.Folder
+    "_logs" -> EasyAdbTileIcons.LogCapture
     "_update" -> AppIcons.Refresh
     else -> AppIcons.Settings
 }
@@ -1192,6 +1202,7 @@ private fun InfoControl(appVersion: String, dataDir: String) {
 private fun ActionControl(
     item: SettingItem,
     onOpenDataDir: () -> Unit,
+    onOpenLogsDir: () -> Unit,
     onCheckUpdate: () -> Unit,
     onRecheck: () -> Unit
 ) {
@@ -1200,6 +1211,7 @@ private fun ActionControl(
         label = label,
         onClick = when (item.id) {
             "_dataDir" -> onOpenDataDir
+            "_logs" -> onOpenLogsDir
             "_recheck" -> onRecheck
             else -> onCheckUpdate
         }

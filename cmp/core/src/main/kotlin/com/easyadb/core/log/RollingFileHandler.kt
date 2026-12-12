@@ -5,12 +5,15 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStreamWriter
 import java.io.Writer
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 /**
- * 按天命名、按大小滚动的文件日志 handler（对齐 Python logging RotatingFileHandler：
- * 单文件 maxBytes=4MB、保留 backupCount=128 份）。
+ * 按天命名、按大小滚动、按保留期清理的文件日志 handler（对齐 Python logging
+ * RotatingFileHandler：单文件 maxBytes=4MB、保留 backupCount=128 份；
+ * SP-9007 在此基础上追加 retentionDays 保留期清理）。
  *
  * ## 线程与共享约定
  * - [append] 全程 @Synchronized，单实例线程安全；
@@ -24,9 +27,15 @@ import java.time.format.DateTimeFormatter
 class RollingFileHandler(
     private val basePath: String,
     private val maxBytes: Long = 4 * 1024 * 1024,
-    private val backupCount: Int = 128
+    private val backupCount: Int = 128,
+    /** 历史日志保留天数（SP-9007）：日期切换时删除 N 天前的日志文件，<=0 关闭清理 */
+    private val retentionDays: Int = 30
 ) {
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+
+    private companion object {
+        val LOG_NAME_REGEX = Regex("""log_(\d{4}-\d{2}-\d{2})\.log(\.\d+)?""")
+    }
     private var currentWriter: Writer? = null
     private var currentSize: Long = 0
     private var currentDate: String = ""
@@ -38,6 +47,7 @@ class RollingFileHandler(
             close()
             currentDate = today
             currentSize = 0
+            cleanupExpired(today)
         }
 
         if (currentWriter == null) {
@@ -87,6 +97,34 @@ class RollingFileHandler(
         }
         currentWriter = OutputStreamWriter(FileOutputStream(baseFile, true), Charsets.UTF_8)
         currentSize = 0
+    }
+
+    /**
+     * 删除保留期外的历史日志（SP-9007）：匹配 `log_yyyy-MM-dd.log` 与其 `.N`
+     * 备份，距今天超过 [retentionDays] 天即删除。仅在日期切换（含首次写入）时
+     * 执行，每天至多扫一次目录。删除失败（Windows 文件占用等）只记 stderr
+     * 不影响落盘；非日志命名的文件（如 easyadb.log）不做处理。
+     */
+    private fun cleanupExpired(today: String) {
+        if (retentionDays <= 0) return
+        val files = File(basePath).listFiles() ?: return
+        val todayDate = LocalDate.parse(today)
+        for (f in files) {
+            val date = logDateOf(f.name) ?: continue
+            if (ChronoUnit.DAYS.between(date, todayDate) > retentionDays && !f.delete()) {
+                System.err.println("Log cleanup failed: ${f.name}")
+            }
+        }
+    }
+
+    /** 从日志文件名解析日期；非 `log_yyyy-MM-dd.log[.N]` 命名返回 null */
+    private fun logDateOf(name: String): LocalDate? {
+        val m = LOG_NAME_REGEX.matchEntire(name) ?: return null
+        return try {
+            LocalDate.parse(m.groupValues[1])
+        } catch (_: Exception) {
+            null
+        }
     }
 
     fun close() {

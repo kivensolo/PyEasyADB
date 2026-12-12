@@ -115,10 +115,8 @@ fun main() {
 
     // ── Step 1: Logging ──
     val logsDir = File(AppPathsConfig.logsPath).apply { mkdirs() }
-    System.setProperty(
-        "org.slf4j.simpleLogger.logFile",
-        File(logsDir, "easyadb.log").absolutePath
-    )
+    // slf4j 输出保持默认 stdout（SP-9007）：AppLogger 的文件落盘走 log_日期.log，
+    // 旧的重定向文件 easyadb.log 是无清理机制的冗余双写副本，2026-12-12 起移除。
     System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "info")
     System.setProperty("easyadb.log.dir", logsDir.absolutePath)
 
@@ -1371,6 +1369,14 @@ fun main() {
                                 logAppender("[设置] 已打开数据目录：${AppPathsConfig.localAppDataPath}", 2)
                             } catch (e: Exception) {
                                 uiFail("[设置] 打开数据目录失败：${e.message}")
+                            }
+                        },
+                        onOpenLogsDir = {
+                            try {
+                                java.awt.Desktop.getDesktop().open(File(AppPathsConfig.logsPath))
+                                logAppender("[设置] 已打开日志目录：${AppPathsConfig.logsPath}", 2)
+                            } catch (e: Exception) {
+                                uiFail("[设置] 打开日志目录失败：${e.message}")
                             }
                         },
                         onCheckUpdate = {
