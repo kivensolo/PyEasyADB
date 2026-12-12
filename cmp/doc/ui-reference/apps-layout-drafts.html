@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>应用管理 · 简化布局候选</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  min-height:100vh;background:#070b13;color:#e6ecf6;padding:40px 44px;
+  font-family:"Segoe UI","Microsoft YaHei",sans-serif;
+  background-image:radial-gradient(900px 500px at 75% -10%,rgba(37,99,235,.14),transparent 60%);
+}
+h1{font-size:22px;font-weight:800}
+h1 em{font-style:normal;color:#38bdf8}
+.sub{color:#8fa0b8;font-size:13.5px;margin:8px 0 26px;line-height:1.7;max-width:900px}
+section{
+  border:1px solid rgba(148,163,184,.12);border-radius:18px;background:#0c1320;
+  padding:22px 26px;margin-bottom:20px;
+}
+ht{display:block}
+h2{font-size:16.5px;font-weight:800;margin-bottom:4px}
+h2 .tag{font-size:10.5px;font-weight:700;color:#7df3ff;background:rgba(125,243,255,.1);border:1px solid rgba(125,243,255,.3);border-radius:5px;padding:2px 8px;margin-left:10px;vertical-align:2px}
+.meta{color:#8fa0b8;font-size:12.5px;margin:6px 0 14px;line-height:1.7}
+.meta b{color:#c6d2e4}
+.demo{
+  background:#090f1a;border:1px solid rgba(148,163,184,.12);border-radius:12px;
+  padding:6px 0;max-height:430px;overflow-y:auto;
+}
+.demo::-webkit-scrollbar{width:8px}
+.demo::-webkit-scrollbar-thumb{background:#22314a;border-radius:6px}
+.pros{color:#8fa0b8;font-size:12.5px;margin-top:12px;line-height:1.75}
+.pros b{color:#c6d2e4}
+h2,.meta,.pros{user-select:none}
+
+/* ── 现行三行式（对照） ── */
+.C0-row{display:flex;align-items:flex-start;gap:14px;padding:12px 16px;margin:0 10px 10px;border:1px solid rgba(148,163,184,.1);border-radius:12px;background:#111a2b}
+.C0-ico{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:16px;flex:none}
+.C0-info{flex:1;min-width:0}
+.C0-name{font-size:14px;font-weight:700}
+.C0-pkg{font-family:Consolas,monospace;font-size:11px;color:#5f7089;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.C0-path{font-family:Consolas,monospace;font-size:10.5px;color:#5f7089;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.C0-meta{margin-left:auto;font-family:Consolas,monospace;font-size:11.5px;color:#8fa0b8;text-align:right;flex:none}
+.C0-ops{display:flex;gap:7px;flex:none;align-items:center}
+.C0-ops button,.A-ops button,.C-row .ops button,.D-row .ops button{
+  font-size:11px;font-weight:600;color:#c3cede;background:#16223a;border:1px solid rgba(148,163,184,.2);
+  border-radius:6px;padding:4px 9px;cursor:pointer;white-space:nowrap;
+}
+.C0-ops button.danger,.A-ops button.danger,.C-row .ops button.danger,.D-row .ops button.danger{color:#fca5a5;border-color:rgba(248,113,113,.3)}
+
+/* ── A 紧凑单行 ── */
+.A-row{display:flex;align-items:center;gap:10px;height:38px;padding:0 14px}
+.A-row:hover{background:rgba(148,163,184,.08)}
+.A-row+.A-row{border-top:1px solid rgba(148,163,184,.07)}
+.A-ico{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:11px;flex:none}
+.A-name{font-size:13px;font-weight:600;width:96px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.A-path{flex:1;min-width:0;font-family:Consolas,monospace;font-size:11px;color:#5f7089;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.A-ver{font-family:Consolas,monospace;font-size:11px;color:#5f7089;width:64px;flex:none;text-align:right}
+.A-ops{display:flex;gap:5px;flex:none;opacity:0;transition:opacity .12s}
+.A-row:hover .A-ops{opacity:1}
+.A-ops button{font-size:10.5px;padding:3px 8px}
+
+/* ── B 双列紧凑卡 ── */
+.B-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 12px}
+.B-card{display:flex;align-items:center;gap:10px;height:48px;padding:0 12px;border:1px solid rgba(148,163,184,.1);border-radius:10px;background:#111a2b}
+.B-card:hover{border-color:rgba(148,163,184,.28)}
+.B-ico{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:12px;flex:none}
+.B-info{flex:1;min-width:0}
+.B-name{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.B-pkg{font-family:Consolas,monospace;font-size:10px;color:#5f7089;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.B-ops{display:flex;gap:4px;flex:none;opacity:0;transition:opacity .12s}
+.B-card:hover .B-ops{opacity:1}
+.B-ops button{font-size:10.5px;padding:3px 8px}
+
+/* ── C 表格式 ── */
+.C-head,.C-row{display:grid;grid-template-columns:180px minmax(0,1fr) 60px minmax(0,1.15fr) 172px;gap:12px;align-items:center;padding:0 14px}
+.C-head{height:32px;font-size:11px;font-weight:700;color:#5f7089;letter-spacing:.5px;border-bottom:1px solid rgba(148,163,184,.14)}
+.C-row{height:36px}
+.C-row:hover{background:rgba(148,163,184,.08)}
+.C-app{display:flex;align-items:center;gap:8px;min-width:0}
+.C-app .ico{width:20px;height:20px;border-radius:5px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:10px;flex:none}
+.C-app .nm{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.C-row .pk,.C-row .pt{font-family:Consolas,monospace;font-size:10.5px;color:#5f7089;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.C-row .vd{font-family:Consolas,monospace;font-size:10.5px;color:#8fa0b8}
+.C-row .ops{display:flex;gap:5px;opacity:0;transition:opacity .12s}
+.C-row:hover .ops{opacity:1}
+.C-row .ops button{font-size:10.5px;padding:3px 8px}
+.C-sys{font-size:10px;font-weight:600;color:#7dd3fc;background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.25);border-radius:5px;padding:1px 6px}
+
+/* ── D 分页 ── */
+.D-pager{display:flex;align-items:center;gap:12px;justify-content:center;padding:10px 0 4px}
+.D-pager button{font-size:12px;font-weight:600;color:#c3cede;background:#16223a;border:1px solid rgba(148,163,184,.2);border-radius:7px;padding:5px 14px;cursor:pointer}
+.D-pager button:disabled{opacity:.4;cursor:default}
+.D-pager .pg{font-family:Consolas,monospace;font-size:12px;color:#8fa0b8}
+.D-row{display:flex;align-items:center;gap:12px;height:56px;padding:0 16px;margin:0 10px 8px;border:1px solid rgba(148,163,184,.1);border-radius:11px;background:#111a2b}
+.D-row .ico{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:14px;flex:none}
+.D-row .info{flex:1;min-width:0}
+.D-row .nm{font-size:13.5px;font-weight:700}
+.D-row .pk{font-family:Consolas,monospace;font-size:10.5px;color:#5f7089;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.D-row .ops{display:flex;gap:6px;flex:none}
+</style>
+</head>
+<body>
+
+<h1>应用<em>管理</em> · 简化布局候选</h1>
+<div class="sub">设备普遍安装 80–90 个应用：现行三行式行高约 76px，满列表 ≈ <b>13 屏</b>。以下 4 版候选按相同数据渲染（示意 10 个，密度结论按 950px 窗口、可视高约 530px 估算），均已去掉文件大小、保留 APK 路径。选定后应用到 H5 应用管理页。</div>
+
+<div id="demos"></div>
+
+<script>
+var APPS = [
+  ['微信','com.tencent.mm','8.0.49','#22c55e',''],
+  ['抖音','com.ss.android.ugc.aweme','27.5.0','#0f172a',''],
+  ['哔哩哔哩','tv.danmaku.bili','7.21.0','#fb7299',''],
+  ['YouTube','com.google.android.youtube','19.02.39','#ef4444',''],
+  ['淘宝','com.taobao.taobao','11.4.10','#f97316',''],
+  ['Spotify','com.spotify.music','8.9.66','#10b981',''],
+  ['芒果TV','com.hunantv.imgo.activity','7.6.2','#f59e0b',''],
+  ['设置','com.android.settings','3.0','#3b82f6','sys'],
+  ['系统启动器','com.miui.home','4.38.12','#6366f1','sys'],
+  ['媒体存储','com.android.providers.media','11','#64748b','sys']
+];
+function pathOf(pkg, sys){
+  return sys ? '/system/app/' + pkg + '/' + pkg + '.apk'
+             : '/data/app/' + pkg + '-' + (pkg.length % 9 + 1) + '/base.apk';
+}
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function icoHTML(a){ return '<span class="ico" style="background:' + a[3] + '">' + esc(a[0].charAt(0)) + '</span>'; }
+function opsHTML(a){
+  if (a[4] === 'sys') return '<span class="C-sys">系统内置</span>';
+  return '<button>设为目标</button><button>打开</button><button>清理</button><button class="danger">卸载</button>';
+}
+
+/* A 紧凑单行 */
+var hA = APPS.map(function(a){
+  return '<div class="A-row" title="APK 路径：' + esc(pathOf(a[1], a[4] === 'sys')) + '">' +
+    '<span class="A-ico" style="background:' + a[3] + '">' + esc(a[0].charAt(0)) + '</span>' +
+    '<span class="A-name">' + esc(a[0]) + '</span>' +
+    '<span class="A-path">' + esc(pathOf(a[1], a[4] === 'sys')) + '</span>' +
+    '<span class="A-ver">' + a[2] + '</span>' +
+    '<span class="A-ops">' + opsHTML(a) + '</span>' +
+  '</div>';
+}).join('');
+
+/* B 双列 */
+var hB = APPS.map(function(a){
+  return '<div class="B-card" title="APK 路径：' + esc(pathOf(a[1], a[4] === 'sys')) + '">' +
+    '<span class="B-ico" style="background:' + a[3] + '">' + esc(a[0].charAt(0)) + '</span>' +
+    '<div class="B-info"><div class="B-name">' + esc(a[0]) + '</div><div class="B-pkg">' + esc(a[1]) + '</div></div>' +
+    '<div class="B-ops">' + opsHTML(a) + '</div>' +
+  '</div>';
+}).join('');
+
+/* C 表格 */
+var hC = '<div class="C-head"><span>应用</span><span>包名</span><span>版本</span><span>APK 路径</span><span>操作（悬停显示）</span></div>' +
+  APPS.map(function(a){
+    return '<div class="C-row">' +
+      '<span class="C-app">' + icoHTML(a) + '<span class="nm">' + esc(a[0]) + '</span></span>' +
+      '<span class="pk">' + esc(a[1]) + '</span>' +
+      '<span class="vd">' + a[2] + '</span>' +
+      '<span class="pt">' + esc(pathOf(a[1], a[4] === 'sys')) + '</span>' +
+      '<span class="ops">' + opsHTML(a) + '</span>' +
+    '</div>';
+  }).join('');
+
+/* D 分页（现行三行式 + 页码） */
+var PAGE = 4, dPage = 0;
+function renderD(){
+  var pages = Math.ceil(APPS.length / PAGE);
+  dPage = Math.max(0, Math.min(pages - 1, dPage));
+  var hD = APPS.slice(dPage * PAGE, dPage * PAGE + PAGE).map(function(a){
+    return '<div class="D-row">' +
+      '<span class="ico" style="background:' + a[3] + '">' + esc(a[0].charAt(0)) + '</span>' +
+      '<div class="info"><div class="nm">' + esc(a[0]) + '</div><div class="pk">' + esc(a[1]) + '</div></div>' +
+      '<div class="ops">' + opsHTML(a) + '</div>' +
+    '</div>';
+  }).join('') +
+  '<div class="D-pager">' +
+    '<button ' + (dPage === 0 ? 'disabled' : '') + ' onclick="dPage--;renderD()">上一页</button>' +
+    '<span class="pg">第 ' + (dPage + 1) + ' / ' + pages + ' 页 · 共 ' + APPS.length + ' 个应用</span>' +
+    '<button ' + (dPage === pages - 1 ? 'disabled' : '') + ' onclick="dPage++;renderD()">下一页</button>' +
+  '</div>';
+  document.getElementById('demoD').innerHTML = hD;
+}
+
+document.getElementById('demos').innerHTML =
+'<section>' +
+  '<h2>现行 · 三行式卡片<span class="tag">对照</span></h2>' +
+  '<div class="meta">行高 ≈ 76px · 一屏约 7 行 · 90 个应用 ≈ <b>13 屏</b>。信息最全但太长。</div>' +
+  '<div class="demo">' +
+    APPS.slice(0, 3).map(function(a){
+      return '<div class="C0-row">' +
+        '<span class="C0-ico" style="background:' + a[3] + '">' + esc(a[0].charAt(0)) + '</span>' +
+        '<span class="C0-info"><span class="C0-name">' + esc(a[0]) + '</span><div class="C0-pkg">' + esc(a[1]) + '</div><div class="C0-path">' + esc(pathOf(a[1], a[4] === 'sys')) + '</div></span>' +
+        '<span class="C0-meta">' + a[2] + '</span>' +
+        '<span class="C0-ops">' + opsHTML(a) + '</span>' +
+      '</div>';
+    }).join('') +
+    '<div style="text-align:center;color:#5f7089;font-size:12px;padding:4px 0 6px">… 其余 87 个同样式行</div>' +
+  '</div>' +
+'</section>' +
+
+'<section>' +
+  '<h2>方案 A · 紧凑单行 + 悬停操作<span class="tag">推荐</span></h2>' +
+  '<div class="meta">行高 38px · 一屏约 14 行 · 90 个应用 ≈ <b>6.5 屏</b>。名称 + APK 路径（省略号，悬停看全）+ 版本全部在一行；操作按钮悬停浮现。</div>' +
+  '<div class="demo" id="demoA">' + hA + '</div>' +
+  '<div class="pros"><b>优点</b>：密度翻倍、路径常驻可见、悬停操作让界面干净。<b>取舍</b>：操作按钮需悬停才出现（触屏不友好，但本应用是桌面端）。</div>' +
+'</section>' +
+
+'<section>' +
+  '<h2>方案 B · 双列紧凑卡<span class="tag">密度最高</span></h2>' +
+  '<div class="meta">卡高 48px × 两列 · 一屏约 20 个 · 90 个应用 ≈ <b>4.5 屏</b>。只显示名称 + 包名，路径与版本收进悬停提示。</div>' +
+  '<div class="demo"><div class="B-grid">' + hB + '</div></div>' +
+  '<div class="pros"><b>优点</b>：屏数最少、扫读名称最快。<b>取舍</b>：包名/路径截断较多，精确找某个应用还是靠搜索框。</div>' +
+'</section>' +
+
+'<section>' +
+  '<h2>方案 C · 表格式对齐<span class="tag">最易扫读</span></h2>' +
+  '<div class="meta">行高 36px + 表头 · 一屏约 15 行 · 90 个应用 ≈ <b>6 屏</b>。五列纵向对齐：应用 / 包名 / 版本 / APK 路径 / 操作。</div>' +
+  '<div class="demo" id="demoC">' + hC + '</div>' +
+  '<div class="pros"><b>优点</b>：列对齐后逐列扫读效率最高，路径常驻。<b>取舍</b>：表格感偏"工程"，品牌柔和度下降。</div>' +
+'</section>' +
+
+'<section>' +
+  '<h2>方案 D · 分页（保持现样式）<span class="tag">改动最小</span></h2>' +
+  '<div class="meta">行样式不变，每页 12 个（示意每页 4 个）+ 页码。单屏不再长，但浏览全量需翻页。</div>' +
+  '<div class="demo" id="demoD"></div>' +
+  '<div class="pros"><b>优点</b>：信息最全的行样式原样保留。<b>取舍</b>：找应用要翻页，搜索/筛选仍是主要手段；页脚占一排高度。</div>' +
+'</section>';
+
+renderD();
+</script>
+</body>
+</html>

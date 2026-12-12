@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>设置面板 · 非模态双栏（WorkBuddy 风格）设计草稿</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ==========================================================
+   设计草稿：设置面板（非模态 · 左分组列表 + 右内容）
+   复用 index.html 的设计 token（明暗两套）
+   ========================================================== */
+:root{
+  --bg-deep:#070b13;
+  --win-bg:#0c1320;
+  --panel:#101a2b;
+  --card-hi:#16223a;
+  --card-lo:#121c2d;
+  --field:#0d1524;
+  --line:rgba(148,163,184,.08);
+  --line-2:rgba(148,163,184,.16);
+  --tx:#e6ecf6;
+  --tx-2:#8fa0b8;
+  --tx-3:#5f7089;
+  --blue:#3b82f6;
+  --blue-deep:#2563eb;
+  --blue-soft:rgba(59,130,246,.14);
+  --green:#4ade80;
+  --red:#f87171;
+  --amber:#fbbf24;
+  --cyan:#38bdf8;
+  --teal:#0ea5b7;
+  --violet:#a78bfa;
+  --mono:"JetBrains Mono","Cascadia Code",Consolas,monospace;
+  --ui:"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
+  --display:"Sora","Segoe UI","Microsoft YaHei",sans-serif;
+  --r-lg:16px; --r-md:12px; --r-sm:9px;
+}
+html[data-theme="light"]{
+  --bg-deep:#e9eef6; --win-bg:#f6f8fc; --panel:#ffffff;
+  --card-hi:#ffffff; --card-lo:#f8fafd; --field:#ffffff;
+  --line:rgba(15,23,42,.08); --line-2:rgba(15,23,42,.15);
+  --tx:#1b2534; --tx-2:#5a6b82; --tx-3:#93a1b5;
+  --blue-soft:rgba(37,99,235,.1);
+  --green:#16a34a; --red:#dc2626; --amber:#b45309;
+  --cyan:#0369a1; --violet:#7c3aed;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{
+  font-family:var(--ui);color:var(--tx);min-height:100vh;padding:34px 40px 60px;
+  background:
+    radial-gradient(1100px 700px at 72% -12%, rgba(37,99,235,.14), transparent 60%),
+    radial-gradient(900px 600px at 8% 110%, rgba(14,165,183,.07), transparent 55%),
+    var(--bg-deep);
+  transition:background .25s,color .25s;
+}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#22314a;border-radius:8px;border:3px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:#31456a;border:3px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-track{background:transparent}
+html[data-theme="light"] ::-webkit-scrollbar-thumb{background:#c3d0e4;border:3px solid transparent;background-clip:padding-box}
+
+/* ---------- 页头 ---------- */
+.page-head{max-width:1180px;margin:0 auto 20px}
+h1{font-family:var(--display);font-size:23px;font-weight:800;letter-spacing:-.2px}
+h1 em{font-style:normal;color:var(--cyan)}
+.sub{color:var(--tx-2);font-size:13.5px;margin:10px 0 0;line-height:1.75;max-width:960px}
+.sub b{color:var(--tx);font-weight:700}
+.toolbar{display:flex;align-items:center;gap:10px;margin:20px auto 16px;max-width:1180px;flex-wrap:wrap}
+.tbtn{
+  font-size:13px;font-weight:600;color:var(--tx);background:#16223a;border:1px solid var(--line-2);
+  border-radius:9px;padding:8px 15px;cursor:pointer;transition:.15s;
+}
+html[data-theme="light"] .tbtn{background:#ffffff;color:#1b2534}
+.tbtn:hover{border-color:var(--blue);color:#fff;background:#1a2b49}
+html[data-theme="light"] .tbtn:hover{background:#dbe7fb;color:#1d4ed8}
+.tbtn.on{background:linear-gradient(180deg,#3f88f8,#2563eb);color:#fff;border-color:transparent}
+.toolbar .hint{color:var(--tx-3);font-size:12.5px;font-family:var(--mono)}
+
+/* ==========================================================
+   舞台：应用窗口 mock（面板外仍可点击，演示「非模态」）
+   ========================================================== */
+.stage{
+  position:relative;max-width:1180px;margin:0 auto;height:600px;border-radius:18px;overflow:hidden;
+  border:1px solid var(--line-2);background:var(--win-bg);
+  box-shadow:0 30px 80px rgba(0,0,0,.5);
+}
+html[data-theme="light"] .stage{box-shadow:0 30px 80px rgba(15,23,42,.18)}
+.app{position:absolute;inset:0;display:flex;flex-direction:column}
+.app-bar{
+  height:46px;flex:none;display:flex;align-items:center;padding:0 14px 0 18px;
+  border-bottom:1px solid var(--line);background:var(--card-lo);
+}
+.brand{font-family:var(--display);font-weight:800;font-size:15px;letter-spacing:-.2px}
+.brand em{font-style:normal;color:var(--cyan)}
+.app-dots{margin-left:auto;display:flex;gap:8px}
+.app-dots i{width:11px;height:11px;border-radius:50%;background:#263450;display:block}
+html[data-theme="light"] .app-dots i{background:#ccd9ec}
+.app-body{flex:1;display:grid;grid-template-columns:212px 1fr;min-height:0}
+.app-side{border-right:1px solid var(--line);padding:12px 10px;overflow:hidden}
+.app-side .side-cap{font-size:11px;font-weight:700;color:var(--tx-3);letter-spacing:.08em;padding:2px 8px 10px}
+.dev-card{
+  display:flex;align-items:center;gap:10px;padding:11px 11px;border-radius:11px;margin-bottom:8px;
+  border:1px solid var(--line);background:var(--card-lo);cursor:pointer;transition:.15s;
+}
+.dev-card:hover{border-color:var(--line-2);transform:translateY(-1px)}
+.dev-card.sel{border-color:var(--blue);background:var(--blue-soft)}
+.dev-av{width:30px;height:30px;border-radius:9px;background:linear-gradient(180deg,#3f88f8,#2563eb);display:grid;place-items:center;flex:none}
+.dev-av svg{color:#fff}
+.dev-meta{min-width:0}
+.dev-nm{font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:6px}
+.dev-ip{font-family:var(--mono);font-size:10.5px;color:var(--tx-3);margin-top:2px}
+.dot{width:7px;height:7px;border-radius:50%;flex:none}
+.dot.on{background:var(--green);box-shadow:0 0 8px var(--green)}
+.dot.off{background:var(--tx-3)}
+.app-main{padding:16px 20px;overflow:hidden}
+.app-tabs{display:flex;gap:4px;margin-bottom:16px;border-bottom:1px solid var(--line);padding-bottom:0}
+.app-tab{font-size:13px;font-weight:600;color:var(--tx-2);padding:8px 13px;border-radius:8px 8px 0 0;position:relative}
+.app-tab.active{color:var(--tx);background:var(--card-lo)}
+.app-tab.active::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;border-radius:2px;background:var(--blue)}
+.tile-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.tile{
+  border:1px solid var(--line);border-radius:12px;background:var(--card-lo);padding:14px 13px;
+  cursor:pointer;transition:.16s;display:flex;flex-direction:column;gap:9px;min-height:96px;
+}
+.tile:hover{border-color:var(--line-2);transform:translateY(-2px);box-shadow:0 10px 26px rgba(0,0,0,.3)}
+html[data-theme="light"] .tile:hover{box-shadow:0 10px 26px rgba(15,23,42,.1)}
+.tile .ti{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--blue-soft);color:var(--blue)}
+.tile .tt{font-size:13px;font-weight:700}
+.tile .td{font-size:11px;color:var(--tx-3);line-height:1.4}
+
+/* ==========================================================
+   核心：设置面板（非模态浮动卡片）
+   ========================================================== */
+.sp{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(800px,calc(100% - 56px));height:min(548px,calc(100% - 56px));
+  display:flex;flex-direction:column;overflow:hidden;z-index:30;
+  background:linear-gradient(180deg,#151f34,#111a2c);
+  border:1px solid var(--line-2);border-radius:16px;
+  box-shadow:0 34px 90px rgba(0,0,0,.66), 0 0 0 1px rgba(255,255,255,.035);
+  transition:opacity .2s, transform .2s cubic-bezier(.2,.9,.3,1.1);
+}
+html[data-theme="light"] .sp{background:linear-gradient(180deg,#ffffff,#f7f9fd)}
+.sp.hide{opacity:0;transform:translate(-50%,-50%) scale(.97);pointer-events:none}
+
+/* 头部（拖拽把手） */
+.sp-head{
+  height:50px;flex:none;display:flex;align-items:center;padding:0 8px 0 18px;
+  border-bottom:1px solid var(--line);cursor:grab;user-select:none;
+}
+.sp-head:active{cursor:grabbing}
+.sp-title{font-size:14px;font-weight:800;letter-spacing:.2px;display:flex;align-items:center;gap:9px}
+.sp-title .bdg{font-size:10px;font-weight:700;color:var(--cyan);background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.3);border-radius:5px;padding:1.5px 7px}
+.sp-nonmodal{margin-left:auto;font-size:11px;color:var(--tx-3);font-family:var(--mono);display:flex;align-items:center;gap:6px;margin-right:8px}
+.sp-nonmodal i{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);display:block}
+.sp-x{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--tx-3);background:transparent;border:none;cursor:pointer;transition:.15s}
+.sp-x:hover{color:#fff;background:#22304d}
+html[data-theme="light"] .sp-x:hover{background:#e6edf7;color:var(--tx)}
+
+.sp-body{flex:1;display:grid;grid-template-columns:250px 1fr;min-height:0}
+
+/* 左栏：搜索 + 分组/设置项 */
+.sp-side{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:rgba(148,163,184,.02)}
+.sp-search{padding:13px 12px 10px;flex:none}
+.sp-search .box{position:relative;display:flex;align-items:center}
+.sp-search svg{position:absolute;left:11px;color:var(--tx-3);pointer-events:none}
+.sp-search input{
+  width:100%;background:var(--field);border:1px solid #263450;border-radius:9px;color:var(--tx);
+  font-family:var(--ui);font-size:12.5px;padding:8.5px 12px 8.5px 33px;transition:.15s;outline:none;
+}
+html[data-theme="light"] .sp-search input{border-color:#c9d6ea;background:#fff;color:#1b2534}
+.sp-search input::placeholder{color:var(--tx-3)}
+.sp-search input:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+.sp-clear{position:absolute;right:8px;width:18px;height:18px;border-radius:50%;border:none;background:#263450;color:var(--tx-2);cursor:pointer;display:grid;place-items:center;font-size:11px;line-height:1}
+.sp-clear:hover{background:#31456a;color:#fff}
+
+.sp-list{flex:1;overflow-y:auto;padding:2px 8px 16px}
+.sp-group{
+  font-size:11px;font-weight:800;color:var(--tx-3);letter-spacing:.1em;
+  padding:14px 10px 7px;user-select:none;
+}
+.sp-group:first-child{padding-top:6px}
+.sp-item{
+  display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;cursor:pointer;
+  font-size:13px;font-weight:600;color:var(--tx-2);transition:.13s;border:1px solid transparent;
+}
+.sp-item .sp-ico{width:16px;height:16px;flex:none;opacity:.85}
+.sp-item .sp-nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-item .sp-go{opacity:0;transition:.13s;color:var(--blue)}
+.sp-item:hover{background:rgba(148,163,184,.08);color:var(--tx)}
+.sp-item:hover .sp-go{opacity:.7}
+.sp-item.active{background:var(--blue-soft);color:var(--blue);border-color:rgba(59,130,246,.22)}
+.sp-item.active .sp-ico{opacity:1}
+.sp-item.active .sp-go{opacity:1}
+.sp-item mark{background:transparent;color:var(--cyan);font-weight:800}
+.sp-empty{padding:26px 12px;text-align:center;color:var(--tx-3);font-size:12.5px;line-height:1.7}
+.sp-empty b{display:block;font-size:22px;margin-bottom:8px;opacity:.5}
+
+/* 右栏：设置项内容 */
+.sp-main{overflow-y:auto;padding:26px 30px 30px;min-width:0}
+.sp-eyebrow{font-size:11px;font-weight:800;letter-spacing:.12em;color:var(--tx-3);text-transform:uppercase}
+.sp-h{font-family:var(--display);font-size:19px;font-weight:800;margin:8px 0 6px;letter-spacing:-.2px}
+.sp-desc{font-size:13px;color:var(--tx-2);line-height:1.65;max-width:560px}
+.sp-ctrl{margin-top:22px;padding:20px;border:1px solid var(--line);border-radius:13px;background:rgba(148,163,184,.035)}
+html[data-theme="light"] .sp-ctrl{background:rgba(15,23,42,.02)}
+.sp-ctrl-row{display:flex;align-items:center;justify-content:space-between;gap:18px}
+.sp-ctrl-lbl{font-size:12.5px;font-weight:700;color:var(--tx-2)}
+.sp-ctrl-val{font-family:var(--mono);font-size:12.5px;color:var(--tx-3)}
+.sp-tip{margin-top:14px;font-size:12px;color:var(--tx-3);line-height:1.6;display:flex;gap:8px;align-items:flex-start}
+.sp-tip svg{flex:none;margin-top:1px;color:var(--amber)}
+
+/* 控件：开关 / 分段 / 下拉 / 数字 / 按钮 */
+.switch{position:relative;width:42px;height:24px;flex:none;cursor:pointer;display:block}
+.switch input{appearance:none;-webkit-appearance:none;display:block;width:42px;height:24px;margin:0;border-radius:999px;background:#263450;position:relative;cursor:pointer;transition:.2s;outline:none}
+.switch input::after{content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#c3cede;transition:.2s}
+.switch input:checked{background:#2563eb}
+.switch input:checked::after{left:22px;background:#fff}
+html[data-theme="light"] .switch input{background:#c9d6ea}
+html[data-theme="light"] .switch input::after{background:#fff}
+html[data-theme="light"] .switch input:checked{background:#2563eb}
+.seg{display:flex;background:var(--field);border:1px solid #263450;border-radius:10px;padding:3px;gap:2px}
+html[data-theme="light"] .seg{border-color:#c9d6ea}
+.seg button{font-size:12.5px;font-weight:600;color:var(--tx-2);padding:6px 16px;border-radius:8px;transition:.15s;background:transparent;border:none;cursor:pointer}
+.seg button:hover{color:var(--tx)}
+.seg button.active{background:#22335a;color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+html[data-theme="light"] .seg button.active{background:linear-gradient(180deg,#3f88f8,#2563eb)}
+.sp-select{
+  width:168px;background:var(--field);border:1px solid #263450;border-radius:9px;color:#dbe4f0;
+  font-family:var(--mono);font-size:12.5px;padding:8.5px 11px;transition:.15s;outline:none;cursor:pointer;
+}
+html[data-theme="light"] .sp-select{border-color:#c9d6ea;background:#fff;color:#1b2534}
+.sp-select:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+.sp-num{
+  width:120px;background:var(--field);border:1px solid #263450;border-radius:9px;color:#dbe4f0;
+  font-family:var(--mono);font-size:12.5px;padding:8.5px 11px;transition:.15s;outline:none;
+}
+html[data-theme="light"] .sp-num{border-color:#c9d6ea;background:#fff;color:#1b2534}
+.sp-num:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+.sp-mini{
+  font-size:12.5px;font-weight:600;padding:8px 16px;border-radius:9px;border:1px solid var(--line-2);
+  background:#121c2e;color:#c3cede;cursor:pointer;transition:.15s;
+}
+html[data-theme="light"] .sp-mini{background:#eef2f9;border-color:#ccd9ec;color:#3a4a60}
+.sp-mini:hover{color:#fff;border-color:#3b82f6;background:#1a2b49}
+html[data-theme="light"] .sp-mini:hover{background:#dbe7fb;color:#1d4ed8}
+.sp-info-val{font-family:var(--display);font-size:22px;font-weight:800;letter-spacing:-.3px}
+.sp-info-val em{font-style:normal;color:var(--cyan)}
+.sp-kv{font-family:var(--mono);font-size:12px;color:var(--tx-3);margin-top:6px;word-break:break-all}
+
+/* 底部 */
+.sp-foot{
+  flex:none;border-top:1px solid var(--line);padding:11px 16px 11px 18px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.sp-reset{font-size:12.5px;font-weight:600;color:var(--tx-2);background:transparent;border:none;cursor:pointer;padding:6px 8px;border-radius:8px;transition:.15s}
+.sp-reset:hover{color:var(--red);background:rgba(248,113,113,.08)}
+.sp-foot-hint{font-size:11.5px;color:var(--tx-3);font-family:var(--mono)}
+
+/* ---------- 恢复默认：二次确认浮层（面板内，不跳窗） ---------- */
+.confirm{
+  position:absolute;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;
+  background:rgba(6,10,18,.55);backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:.18s;
+}
+html[data-theme="light"] .confirm{background:rgba(15,23,42,.28)}
+.confirm.show{opacity:1;pointer-events:auto}
+.confirm-card{
+  width:min(340px,86%);background:linear-gradient(180deg,#182339,#131d30);
+  border:1px solid var(--line-2);border-radius:14px;padding:20px 20px 16px;
+  box-shadow:0 26px 60px rgba(0,0,0,.6);transform:translateY(8px) scale(.97);transition:.2s cubic-bezier(.2,.9,.3,1.1);
+}
+html[data-theme="light"] .confirm-card{background:linear-gradient(180deg,#ffffff,#f7f9fd)}
+.confirm.show .confirm-card{transform:none}
+.confirm-row{display:flex;gap:12px;align-items:flex-start}
+.confirm-ico{width:34px;height:34px;border-radius:10px;flex:none;display:grid;place-items:center;background:rgba(251,191,36,.14);color:var(--amber)}
+.confirm-tt{font-size:14px;font-weight:800;margin-bottom:5px}
+.confirm-ds{font-size:12.5px;color:var(--tx-2);line-height:1.6}
+.confirm-foot{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}
+.confirm-cancel{
+  font-size:12.5px;font-weight:600;padding:7.5px 15px;border-radius:9px;cursor:pointer;transition:.15s;
+  border:1px solid var(--line-2);background:#121c2e;color:#c3cede;
+}
+html[data-theme="light"] .confirm-cancel{background:#eef2f9;border-color:#ccd9ec;color:#3a4a60}
+.confirm-cancel:hover{color:#fff;border-color:#3b82f6;background:#1a2b49}
+html[data-theme="light"] .confirm-cancel:hover{background:#dbe7fb;color:#1d4ed8}
+.confirm-ok{
+  font-size:12.5px;font-weight:700;padding:7.5px 16px;border-radius:9px;cursor:pointer;border:none;color:#fff;
+  background:linear-gradient(180deg,#f87171,#dc2626);box-shadow:0 2px 10px rgba(220,38,38,.35);transition:.15s;
+}
+.confirm-ok:hover{filter:brightness(1.08)}
+
+/* 演示 toast */
+.toast{
+  position:absolute;left:50%;top:22px;transform:translateX(-50%);z-index:40;
+  display:flex;align-items:center;gap:10px;background:rgba(20,30,50,.94);backdrop-filter:blur(8px);
+  border:1px solid var(--line-2);border-radius:11px;padding:10px 16px;font-size:12.5px;color:#dbe6f5;
+  box-shadow:0 14px 40px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:.22s;
+}
+html[data-theme="light"] .toast{background:rgba(255,255,255,.97);border-color:rgba(15,23,42,.12);color:#1b2534}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(4px)}
+.toast i{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 9px var(--green);display:block}
+
+/* ---------- 说明区 ---------- */
+.notes{max-width:1180px;margin:30px auto 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.note{border:1px solid var(--line-2);border-radius:14px;background:var(--card-lo);padding:18px 20px}
+.note h3{font-size:13.5px;font-weight:800;margin-bottom:9px;display:flex;align-items:center;gap:8px}
+.note h3 .k{font-family:var(--mono);font-size:10.5px;font-weight:700;color:var(--cyan);background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.28);border-radius:5px;padding:1.5px 7px}
+.note ul{list-style:none;display:flex;flex-direction:column;gap:7px}
+.note li{font-size:12.5px;color:var(--tx-2);line-height:1.6;padding-left:15px;position:relative}
+.note li::before{content:"";position:absolute;left:0;top:7px;width:5px;height:5px;border-radius:50%;background:var(--blue)}
+.note li b{color:var(--tx);font-weight:700}
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <h1>设置面板 · <em>WorkBuddy 风格</em>设计草稿</h1>
+  <p class="sub">
+    <b>非模态浮动面板</b>——不遮罩、不变暗，面板外的应用主页仍可正常点击操作（面板可拖拽移开）。
+    面板为<b>左右双栏</b>：左栏顶部为<b>搜索框</b>，下方按<b>文字分组</b>列出全部设置项；点选任一设置项，<b>右栏</b>显示该项的内容。
+    搜索时左栏<b>只保留匹配项</b>（分组标题随结果显隐）。
+  </p>
+</div>
+
+<div class="toolbar">
+  <button class="tbtn on" id="btnToggle">关闭设置面板</button>
+  <button class="tbtn" id="btnTheme">切换明 / 暗主题</button>
+  <span class="hint">← 试试点击背景里的设备卡 / 功能卡，验证「非模态」不阻断主页</span>
+</div>
+
+<!-- ================= 舞台 ================= -->
+<div class="stage" id="stage">
+
+  <!-- 应用窗口 mock -->
+  <div class="app">
+    <div class="app-bar">
+      <span class="brand">Easy<em>ADB</em></span>
+      <div class="app-dots"><i></i><i></i><i></i></div>
+    </div>
+    <div class="app-body">
+      <aside class="app-side">
+        <div class="side-cap">设备列表</div>
+        <div class="dev-card sel" data-apphi="设备「Pixel 7」">
+          <div class="dev-av"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18h2"/></svg></div>
+          <div class="dev-meta"><div class="dev-nm"><span class="dot on"></span>Pixel 7</div><div class="dev-ip">192.168.1.24</div></div>
+        </div>
+        <div class="dev-card" data-apphi="设备「小米 13」">
+          <div class="dev-av" style="background:linear-gradient(180deg,#4ade80,#16a34a)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18h2"/></svg></div>
+          <div class="dev-meta"><div class="dev-nm"><span class="dot off"></span>小米 13</div><div class="dev-ip">192.168.1.88</div></div>
+        </div>
+        <div class="dev-card" data-apphi="设备「Galaxy S23」">
+          <div class="dev-av" style="background:linear-gradient(180deg,#a78bfa,#7c3aed)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18h2"/></svg></div>
+          <div class="dev-meta"><div class="dev-nm"><span class="dot off"></span>Galaxy S23</div><div class="dev-ip">192.168.1.102</div></div>
+        </div>
+      </aside>
+      <main class="app-main">
+        <nav class="app-tabs">
+          <span class="app-tab active">快捷操作</span>
+          <span class="app-tab">常用命令</span>
+          <span class="app-tab">按键模拟</span>
+          <span class="app-tab">实时预览</span>
+          <span class="app-tab">应用管理</span>
+          <span class="app-tab">文件传输</span>
+        </nav>
+        <div class="tile-grid">
+          <div class="tile" data-apphi="功能「启动应用」"><div class="ti"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l14 8-14 8z"/></svg></div><div class="tt">启动应用</div><div class="td">拉起指定包名应用</div></div>
+          <div class="tile" data-apphi="功能「停止应用」"><div class="ti" style="background:rgba(248,113,113,.14);color:var(--red)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></div><div class="tt">停止应用</div><div class="td">强制停止进程</div></div>
+          <div class="tile" data-apphi="功能「屏幕截图」"><div class="ti" style="background:rgba(74,222,128,.14);color:var(--green)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="6" width="18" height="13" rx="2"/><circle cx="12" cy="12.5" r="3.2"/></svg></div><div class="tt">屏幕截图</div><div class="td">捕获设备屏幕</div></div>
+          <div class="tile" data-apphi="功能「视频录制」"><div class="ti" style="background:rgba(167,139,250,.14);color:var(--violet)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg></div><div class="tt">视频录制</div><div class="td">录制设备画面</div></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 抽屉：设置面板 -->
+  <div class="sp" id="sp">
+    <div class="sp-head" id="spHead">
+      <span class="sp-title">设置 <span class="bdg">非模态</span></span>
+      <span class="sp-nonmodal"><i></i>面板外仍可操作</span>
+      <button class="sp-x" id="spClose" title="关闭（Esc）">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="sp-body">
+      <div class="sp-side">
+        <div class="sp-search">
+          <div class="box">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+            <input id="spSearch" placeholder="搜索设置项…" spellcheck="false" autocomplete="off">
+            <button class="sp-clear" id="spClear" hidden title="清除">×</button>
+          </div>
+        </div>
+        <div class="sp-list" id="spList"></div>
+      </div>
+      <div class="sp-main" id="spMain"></div>
+    </div>
+    <div class="sp-foot">
+      <button class="sp-reset" id="spReset">恢复默认</button>
+      <span class="sp-foot-hint">设置即时生效</span>
+    </div>
+
+    <!-- 恢复默认 · 二次确认（覆盖在面板内，不跳独立窗口） -->
+    <div class="confirm" id="confirmReset" hidden>
+      <div class="confirm-card">
+        <div class="confirm-row">
+          <div class="confirm-ico">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3.5 21 19H3z"/><path d="M12 10v4M12 17v.2"/></svg>
+          </div>
+          <div>
+            <div class="confirm-tt">恢复默认设置？</div>
+            <div class="confirm-ds">所有设置项将重置为出厂默认值，当前的自定义配置会丢失，此操作不可撤销。</div>
+          </div>
+        </div>
+        <div class="confirm-foot">
+          <button class="confirm-cancel" id="confirmNo">取消</button>
+          <button class="confirm-ok" id="confirmYes">确认恢复</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"><i></i><span id="toastTxt">应用功能仍可用</span></div>
+</div>
+
+<!-- ================= 说明 ================= -->
+<div class="notes">
+  <div class="note">
+    <h3><span class="k">形态</span>非模态浮动面板</h3>
+    <ul>
+      <li>无遮罩、不变暗，<b>面板外的主页可继续点击</b>（试试左侧设备卡、功能卡）</li>
+      <li>面板<b>可拖拽</b>（按住顶部标题栏移动），不打扰主页操作</li>
+      <li>右上角 <b>×</b> 或 <b>Esc</b> 关闭；设置即时生效，无「确定/取消」负担</li>
+      <li>CMP 对应：<b>DialogWindow</b> 独立子窗口（原生标题栏 + 可拖动 + 主窗口不变暗）</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3><span class="k">布局</span>左分组列表 + 右内容</h3>
+    <ul>
+      <li>左栏：<b>文字分组标题</b>（通用 / 外观 / 设备与控制台 / 镜像预览 / 运行环境 / 关于）+ 组内设置项</li>
+      <li>「运行环境」分组（platform-tools / build-tools / scrcpy 目录 + 检测结果）已在 <a href="index.html">index.html</a> 定稿，本草稿未同步其控件，以 index.html 为准</li>
+      <li>右栏：选中设置项的<b>名称 + 说明 + 控件</b></li>
+      <li>分组间<b>仅用文字分隔</b>，不用分隔线/折叠，保持轻量</li>
+      <li>当前项高亮（蓝底 + 蓝字 + 左侧强调）</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3><span class="k">搜索</span>只展示匹配项</h3>
+    <ul>
+      <li>左栏顶部搜索框，按<b>名称 / 说明</b>模糊匹配</li>
+      <li>过滤后<b>只保留匹配项</b>；无结果的分组标题自动隐藏</li>
+      <li>命中关键字<b>高亮</b>；有结果时自动选中首项</li>
+      <li>「×」清空并恢复全部分组</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3><span class="k">已定稿</span>排版项拍板结论</h3>
+    <ul>
+      <li>右栏显示<b>单项内容</b>（点一项看一项，非整组表单）</li>
+      <li>面板<b>居中浮动</b>，可拖拽移动</li>
+      <li><b>「关于」类信息项</b>（版本 / 数据目录 / 检查更新）直接并入面板</li>
+      <li><b>「恢复默认」需二次确认</b>（防误点）——点击后弹确认浮层，确认后才生效；取消 / 点空白 / Esc 均可撤销</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+/* ---------- 图标 ---------- */
+var I = {
+  tray:'<path d="M3 14h5l1.5 2.5h5L16 14h5"/><rect x="3" y="4.5" width="18" height="15" rx="2.5"/>',
+  conn:'<path d="M12 3v7"/><path d="M7.5 8.2a6 6 0 1 0 9 0"/>',
+  theme:'<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/>',
+  font:'<path d="M5 19 12 5l7 14"/><path d="M8 14h8"/>',
+  clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  bolt:'<path d="M13 3 5 13h6l-1 8 8-10h-6z"/>',
+  list:'<path d="M4 6.5h16M4 12h16M4 17.5h10"/>',
+  funnel:'<path d="M3 5h18l-7 8v6l-4-2v-4z"/>',
+  down:'<path d="M12 4v13"/><path d="m6.5 11.5 5.5 5.5 5.5-5.5"/>',
+  monitor:'<rect x="2.5" y="4.5" width="19" height="13" rx="2"/><path d="M8 21h8M12 17.5V21"/>',
+  signal:'<path d="M4 20V10M9.3 20V5M14.7 20v-7M20 20V8"/>',
+  gauge:'<path d="M4.5 18a9 9 0 1 1 15 0"/><path d="m12 14 4-4"/>',
+  pin:'<path d="M12 21s6.5-5.2 6.5-10a6.5 6.5 0 1 0-13 0C5.5 15.8 12 21 12 21z"/><circle cx="12" cy="11" r="2.4"/>',
+  info:'<circle cx="12" cy="12" r="8.5"/><path d="M12 16v-4.5M12 8.2v.2"/>',
+  folder:'<path d="M3.5 6.5h6l2 2.5h9v9.5h-17z"/>',
+  refresh:'<path d="M20 11a8 8 0 1 0-.6 4"/><path d="M20 4.5V11h-6.5"/>'
+};
+function ico(k){return '<svg class="sp-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+I[k]+'</svg>';}
+
+/* ---------- 设置数据 ---------- */
+var GROUPS = [
+  { name:'通用', items:[
+    {id:'tray', ico:'tray', name:'关闭时最小化到托盘', desc:'点击关闭按钮时最小化到托盘，而不是退出程序。', type:'toggle', value:true},
+    {id:'autoconn', ico:'conn', name:'启动时自动连接上次设备', desc:'打开软件后自动连接上一次使用的设备。', type:'toggle', value:true}
+  ]},
+  { name:'外观', items:[
+    {id:'theme', ico:'theme', name:'界面主题', desc:'切换暗色 / 浅色显示效果。', type:'seg', value:'dark',
+     options:[['dark','暗色'],['light','浅色']]},
+    {id:'confont', ico:'font', name:'控制台字号', desc:'日志文字大小（像素）。', type:'select', value:'13',
+     options:[['12','12 px'],['13','13 px'],['14','14 px']]}
+  ]},
+  { name:'设备与控制台', items:[
+    {id:'pollms', ico:'clock', name:'设备轮询间隔', desc:'设备列表自动刷新连接状态的间隔。', type:'select', value:'2000',
+     options:[['1000','1 秒'],['2000','2 秒'],['3000','3 秒'],['5000','5 秒']]},
+    {id:'interval', ico:'bolt', name:'逐条发送间隔', desc:'按键模拟中拼接键值的发送间隔（毫秒）。', type:'number', value:'200', min:50, max:2000, step:50},
+    {id:'logcap', ico:'list', name:'控制台日志上限', desc:'超出上限后自动丢弃最早的日志。', type:'select', value:'1000',
+     options:[['200','200 行'],['400','400 行'],['1000','1000 行']]},
+    {id:'lclevel', ico:'funnel', name:'实时日志默认级别', desc:'打开实时日志时的初始过滤级别（含该级别及以上）。', type:'select', value:'V',
+     options:[['V','Verbose'],['D','Debug'],['I','Info'],['W','Warn'],['E','Error']]},
+    {id:'lcauto', ico:'down', name:'实时日志自动滚动', desc:'新日志到达时自动滚动到底部。', type:'toggle', value:true}
+  ]},
+  { name:'镜像预览', items:[
+    {id:'msize', ico:'monitor', name:'画面最大尺寸', desc:'scrcpy 视频流最长的边（像素），越小越流畅。', type:'select', value:'1920',
+     options:[['1920','1920（原始）'],['1280','1280'],['1024','1024'],['800','800']]},
+    {id:'mbit', ico:'signal', name:'视频码率', desc:'越高画质越好，占用的转发带宽越大。', type:'select', value:'8',
+     options:[['4','4 Mbps'],['8','8 Mbps'],['12','12 Mbps'],['20','20 Mbps']]},
+    {id:'mfps', ico:'gauge', name:'最大帧率', desc:'限制 scrcpy 采集帧率，省电减载。', type:'select', value:'60',
+     options:[['30','30 fps'],['60','60 fps'],['120','120 fps']]},
+    {id:'mtop', ico:'pin', name:'浮窗保持置顶', desc:'独立窗口模式下，scrcpy 预览窗始终在其他窗口之上。', type:'toggle', value:true}
+  ]},
+  { name:'关于', items:[
+    {id:'version', ico:'info', name:'EasyADB 版本', desc:'当前运行版本信息。', type:'info', value:'v2.0.0', sub:'Compose Multiplatform 重写版'},
+    {id:'datadir', ico:'folder', name:'应用数据目录', desc:'platform-tools · scrcpy · 数据库 · 临时文件', type:'action', value:'%LOCALAPPDATA%/EasyADB/', btn:'打开目录'},
+    {id:'update', ico:'refresh', name:'检查更新', desc:'检查是否有新版本可用。', type:'action', btn:'检查更新'}
+  ]}
+];
+
+/* 展开为平铺索引 */
+var FLAT = [];
+GROUPS.forEach(function(g){ g.items.forEach(function(it){ it._group = g.name; FLAT.push(it); }); });
+
+var state = { sel: 'tray', q: '' };
+var $ = function(s, r){ return (r||document).querySelector(s); };
+var $$ = function(s, r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); };
+
+/* ---------- 左栏渲染 ---------- */
+function esc(s){ return String(s).replace(/[&<>]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }); }
+function hi(text, q){
+  var t = esc(text);
+  if (!q) return t;
+  var i = t.toLowerCase().indexOf(q.toLowerCase());
+  if (i < 0) return t;
+  return t.slice(0,i) + '<mark>' + t.slice(i, i+q.length) + '</mark>' + t.slice(i+q.length);
+}
+function renderList(){
+  var q = state.q.trim();
+  var html = '', total = 0;
+  GROUPS.forEach(function(g){
+    var hit = g.items.filter(function(it){
+      return !q || it.name.toLowerCase().indexOf(q.toLowerCase()) >= 0 || it.desc.toLowerCase().indexOf(q.toLowerCase()) >= 0;
+    });
+    if (!hit.length) return;
+    total += hit.length;
+    html += '<div class="sp-group">' + esc(g.name) + '</div>';
+    hit.forEach(function(it){
+      html += '<div class="sp-item' + (it.id === state.sel ? ' active' : '') + '" data-id="' + it.id + '">'
+        + ico(it.ico)
+        + '<span class="sp-nm">' + hi(it.name, q) + '</span>'
+        + '<svg class="sp-go" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>'
+        + '</div>';
+    });
+  });
+  if (!total){
+    html = '<div class="sp-empty"><b>∅</b>未找到设置项<br>试试「轮询」「日志」「主题」等关键词</div>';
+  }
+  $('#spList').innerHTML = html;
+  $$('#spList .sp-item').forEach(function(el){
+    el.addEventListener('click', function(){ sel(el.dataset.id); });
+  });
+}
+
+/* ---------- 右栏渲染 ---------- */
+function sel(id){
+  state.sel = id;
+  renderList();
+  var it = FLAT.filter(function(x){ return x.id === id; })[0];
+  if (!it){ $('#spMain').innerHTML = ''; return; }
+  var ctrl = '';
+  if (it.type === 'toggle'){
+    ctrl = '<div class="sp-ctrl"><div class="sp-ctrl-row"><span class="sp-ctrl-lbl">' + (it.value ? '已开启' : '已关闭') + '</span>'
+      + '<label class="switch"><input type="checkbox"' + (it.value ? ' checked' : '') + ' data-tg="' + it.id + '"></label></div></div>'
+      + '<div class="sp-tip">' + tipIco() + '改动立即生效，无需保存。</div>';
+  } else if (it.type === 'seg'){
+    ctrl = '<div class="sp-ctrl"><div class="sp-seg-wrap seg">' + it.options.map(function(o){
+      return '<button data-seg="' + it.id + '" data-v="' + o[0] + '"' + (o[0] === it.value ? ' class="active"' : '') + '>' + o[1] + '</button>';
+    }).join('') + '</div></div>';
+  } else if (it.type === 'select'){
+    ctrl = '<div class="sp-ctrl"><div class="sp-ctrl-row"><span class="sp-ctrl-lbl">当前值</span>'
+      + '<select class="sp-select" data-sel="' + it.id + '">' + it.options.map(function(o){
+        return '<option value="' + o[0] + '"' + (o[0] === it.value ? ' selected' : '') + '>' + o[1] + '</option>';
+      }).join('') + '</select></div></div>';
+  } else if (it.type === 'number'){
+    ctrl = '<div class="sp-ctrl"><div class="sp-ctrl-row"><span class="sp-ctrl-lbl">数值（' + it.min + '–' + it.max + '）</span>'
+      + '<input class="sp-num" type="number" value="' + it.value + '" min="' + it.min + '" max="' + it.max + '" step="' + it.step + '" data-num="' + it.id + '"></div></div>';
+  } else if (it.type === 'info'){
+    ctrl = '<div class="sp-ctrl"><div class="sp-info-val">Easy<em>ADB</em> ' + esc(it.value) + '</div>'
+      + '<div class="sp-kv">' + esc(it.sub || '') + '</div></div>';
+  } else if (it.type === 'action'){
+    ctrl = '<div class="sp-ctrl">' + (it.value ? '<div class="sp-kv" style="margin:0 0 14px">' + esc(it.value) + '</div>' : '')
+      + '<button class="sp-mini" data-act="' + it.id + '">' + esc(it.btn) + '</button></div>';
+  }
+  $('#spMain').innerHTML =
+    '<div class="sp-eyebrow">' + esc(it._group) + '</div>'
+    + '<div class="sp-h">' + esc(it.name) + '</div>'
+    + '<div class="sp-desc">' + esc(it.desc) + '</div>'
+    + ctrl;
+  bindCtrl(it);
+}
+function tipIco(){ return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4.5M12 8.2v.2"/></svg>'; }
+
+function bindCtrl(it){
+  var tg = $('[data-tg="'+it.id+'"]');
+  if (tg) tg.addEventListener('change', function(){ it.value = this.checked; sel(it.id); toast('已' + (it.value ? '开启' : '关闭') + '：' + it.name); });
+  $$('[data-seg="' + it.id + '"]').forEach(function(b){
+    b.addEventListener('click', function(){ it.value = b.dataset.v; sel(it.id); toast('已设置：' + it.name + ' → ' + b.textContent); });
+  });
+  var sl = $('[data-sel="'+it.id+'"]');
+  if (sl) sl.addEventListener('change', function(){ it.value = this.value; toast('已设置：' + it.name); });
+  var nm = $('[data-num="'+it.id+'"]');
+  if (nm) nm.addEventListener('change', function(){ it.value = this.value; toast('已设置：' + it.name + ' = ' + this.value); });
+  var ac = $('[data-act="'+it.id+'"]');
+  if (ac) ac.addEventListener('click', function(){ toast('执行：' + it.btn); });
+}
+
+/* ---------- 搜索 ---------- */
+$('#spSearch').addEventListener('input', function(){
+  state.q = this.value;
+  $('#spClear').hidden = !this.value;
+  renderList();
+  if (this.value.trim()){
+    var first = $('#spList .sp-item');
+    if (first) sel(first.dataset.id);
+  }
+});
+$('#spClear').addEventListener('click', function(){
+  $('#spSearch').value = ''; state.q = ''; $('#spClear').hidden = true; renderList();
+  $('#spSearch').focus();
+});
+
+/* ---------- 面板开关 / 拖拽 ---------- */
+var sp = $('#sp'), head = $('#spHead');
+function open(){ sp.classList.remove('hide'); $('#btnToggle').textContent = '关闭设置面板'; $('#btnToggle').classList.add('on'); }
+function close(){ sp.classList.add('hide'); $('#btnToggle').textContent = '打开设置面板'; $('#btnToggle').classList.remove('on'); }
+$('#btnToggle').addEventListener('click', function(){ sp.classList.contains('hide') ? open() : close(); });
+$('#spClose').addEventListener('click', close);
+document.addEventListener('keydown', function(e){
+  if (e.key !== 'Escape') return;
+  var cfEl = $('#confirmReset');
+  if (!cfEl.hidden){ hideReset(); return; }   // 确认浮层优先
+  close();
+});
+
+var drag = null;
+head.addEventListener('pointerdown', function(e){
+  if (e.target.closest('.sp-x')) return;
+  var r = sp.getBoundingClientRect(), s = $('#stage').getBoundingClientRect();
+  sp.style.transform = 'none';
+  sp.style.left = (r.left - s.left) + 'px'; sp.style.top = (r.top - s.top) + 'px';
+  drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, s: s };
+  head.setPointerCapture(e.pointerId);
+});
+head.addEventListener('pointermove', function(e){
+  if (!drag) return;
+  var L = Math.max(0, Math.min(e.clientX - drag.s.left - drag.dx, drag.s.width - sp.offsetWidth));
+  var T = Math.max(0, Math.min(e.clientY - drag.s.top - drag.dy, drag.s.height - sp.offsetHeight));
+  sp.style.left = L + 'px'; sp.style.top = T + 'px';
+});
+head.addEventListener('pointerup', function(e){ drag = null; try{ head.releasePointerCapture(e.pointerId); }catch(_){} });
+
+/* ---------- 主题 ---------- */
+$('#btnTheme').addEventListener('click', function(){
+  var cur = document.documentElement.getAttribute('data-theme');
+  var nx = cur === 'light' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', nx);
+  var th = FLAT.filter(function(x){ return x.id === 'theme'; })[0];
+  if (th) th.value = nx;
+  if (state.sel === 'theme') sel('theme');
+});
+
+/* ---------- 恢复默认（二次确认，防误点） ---------- */
+var DEFAULTS = { tray:true, autoconn:true, theme:'dark', confont:'13', pollms:'2000', interval:'200', logcap:'1000', lclevel:'V', lcauto:true, msize:'1920', mbit:'8', mfps:'60', mtop:true };
+var cf = $('#confirmReset');
+function askReset(){ cf.hidden = false; requestAnimationFrame(function(){ cf.classList.add('show'); }); }
+function hideReset(){ cf.classList.remove('show'); setTimeout(function(){ cf.hidden = true; }, 180); }
+$('#spReset').addEventListener('click', askReset);
+$('#confirmNo').addEventListener('click', hideReset);
+$('#confirmYes').addEventListener('click', function(){
+  FLAT.forEach(function(it){ if (it.id in DEFAULTS) it.value = DEFAULTS[it.id]; });
+  document.documentElement.setAttribute('data-theme', DEFAULTS.theme);
+  renderList(); sel(state.sel); hideReset();
+  toast('已恢复默认设置');
+});
+/* 点浮层空白处或 Esc 取消（Esc 优先关确认浮层，其次关面板） */
+cf.addEventListener('click', function(e){ if (e.target === cf) hideReset(); });
+
+/* ---------- 非模态演示：点主页元素 ---------- */
+$$('[data-apphi]').forEach(function(el){
+  el.addEventListener('click', function(){ toast('仍可点击：' + el.dataset.apphi + '（未被面板阻断）'); });
+});
+
+/* ---------- toast ---------- */
+var tt;
+function toast(msg){
+  $('#toastTxt').textContent = msg;
+  $('#toast').classList.add('show');
+  clearTimeout(tt);
+  tt = setTimeout(function(){ $('#toast').classList.remove('show'); }, 1600);
+}
+
+/* ---------- 初始化 ---------- */
+renderList();
+sel('tray');
+</script>
+</body>
+</html>

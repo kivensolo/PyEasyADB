@@ -1054,33 +1054,146 @@ html[data-theme="light"] .modal.standalone .modal-x:hover{background:#dbe4f2}
 .del-banner small{display:block;font-size:11.5px;color:var(--tx-2);margin-top:2px}
 .modal-foot{display:flex;justify-content:flex-end;gap:10px;padding:18px 22px 20px}
 
-/* ---------- 设置弹窗（桌面应用式：左侧分类导航 + 右侧内容面板） ---------- */
-.modal-settings{width:min(940px,94vw);height:min(640px,88vh);display:flex;flex-direction:column}
-.set-layout{flex:1;display:grid;grid-template-columns:200px 1fr;min-height:0}
-.set-nav{border-right:1px solid var(--line);padding:12px 10px;display:flex;flex-direction:column;gap:4px;overflow-y:auto}
-.set-nav button{
-  display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:9px;
-  font-size:13.5px;font-weight:600;color:var(--tx-2);text-align:left;transition:.14s;
+/* ---------- 设置面板（非模态浮动 · 左分组列表 + 右单项内容） ---------- */
+.sp{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(800px,calc(100% - 56px));height:min(548px,calc(100% - 56px));
+  display:flex;flex-direction:column;overflow:hidden;z-index:120;
+  background:linear-gradient(180deg,#151f34,#111a2c);
+  border:1px solid var(--line-2);border-radius:16px;
+  box-shadow:0 34px 90px rgba(0,0,0,.66), 0 0 0 1px rgba(255,255,255,.035);
+  animation:spIn .2s cubic-bezier(.2,.9,.3,1.1) both;
 }
-.set-nav button:hover{background:rgba(148,163,184,.08);color:var(--tx)}
-.set-nav button.active{background:var(--blue-soft);color:var(--blue)}
-.set-panels{overflow-y:auto;padding:24px 28px;min-width:0}
-.set-panel{display:none}
-.set-panel.active{display:block;animation:clIn .18s both}
-.set-panel-head{
-  font-size:16px;font-weight:700;color:var(--tx);
-  padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:4px;
+@keyframes spIn{from{opacity:0;transform:translate(-50%,-50%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%)}}
+html[data-theme="light"] .sp{background:linear-gradient(180deg,#ffffff,#f7f9fd)}
+.sp-head{
+  height:50px;flex:none;display:flex;align-items:center;padding:0 8px 0 18px;
+  border-bottom:1px solid var(--line);cursor:grab;user-select:none;
 }
-.set-row{display:flex;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid var(--line)}
-.set-row:last-child{border-bottom:none}
-.set-info{flex:1;min-width:0}
-.set-name{font-size:13.5px;font-weight:600;color:var(--tx)}
-.set-desc{font-size:12px;color:var(--tx-2);margin-top:3px}
-.set-input{
-  width:112px;background:var(--field);border:1px solid #263450;border-radius:9px;color:#dbe4f0;
-  font-family:var(--mono);font-size:12.5px;padding:7.5px 10px;transition:.15s;
+.sp-head:active{cursor:grabbing}
+.sp-title{font-size:14px;font-weight:800;letter-spacing:.2px;display:flex;align-items:center;gap:9px}
+.sp-title .bdg{font-size:10px;font-weight:700;color:var(--cyan);background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.3);border-radius:5px;padding:1.5px 7px}
+.sp-nonmodal{margin-left:auto;font-size:11px;color:var(--tx-3);font-family:var(--mono);display:flex;align-items:center;gap:6px;margin-right:8px}
+.sp-nonmodal i{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);display:block}
+.sp-x{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--tx-3);background:transparent;border:none;cursor:pointer;transition:.15s}
+.sp-x:hover{color:#fff;background:#22304d}
+html[data-theme="light"] .sp-x:hover{background:#e6edf7;color:var(--tx)}
+.sp-body{flex:1;display:grid;grid-template-columns:250px 1fr;min-height:0}
+.sp-side{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:rgba(148,163,184,.02)}
+.sp-search{padding:13px 12px 10px;flex:none}
+.sp-search .box{position:relative;display:flex;align-items:center}
+.sp-search svg{position:absolute;left:11px;color:var(--tx-3);pointer-events:none}
+.sp-search input{
+  width:100%;background:var(--field);border:1px solid #263450;border-radius:9px;color:var(--tx);
+  font-family:var(--ui);font-size:12.5px;padding:8.5px 12px 8.5px 33px;transition:.15s;outline:none;
 }
-.set-input:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft);outline:none}
+html[data-theme="light"] .sp-search input{border-color:#c9d6ea;background:#fff;color:#1b2534}
+.sp-search input::placeholder{color:var(--tx-3)}
+.sp-search input:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+.sp-clear{position:absolute;right:8px;width:18px;height:18px;border-radius:50%;border:none;background:#263450;color:var(--tx-2);cursor:pointer;display:grid;place-items:center;font-size:11px;line-height:1}
+.sp-clear:hover{background:#31456a;color:#fff}
+.sp-list{flex:1;overflow-y:auto;padding:2px 8px 16px}
+.sp-group{font-size:11px;font-weight:800;color:var(--tx-3);letter-spacing:.1em;padding:14px 10px 7px;user-select:none}
+.sp-group:first-child{padding-top:6px}
+.sp-item{
+  display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;cursor:pointer;
+  font-size:13px;font-weight:600;color:var(--tx-2);transition:.13s;border:1px solid transparent;
+}
+.sp-item .sp-ico{width:16px;height:16px;flex:none;opacity:.85}
+.sp-item .sp-nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-item .sp-go{opacity:0;transition:.13s;color:var(--blue)}
+.sp-item:hover{background:rgba(148,163,184,.08);color:var(--tx)}
+.sp-item:hover .sp-go{opacity:.7}
+.sp-item.active{background:var(--blue-soft);color:var(--blue);border-color:rgba(59,130,246,.22)}
+.sp-item.active .sp-ico{opacity:1}
+.sp-item.active .sp-go{opacity:1}
+.sp-item mark{background:transparent;color:var(--cyan);font-weight:800}
+.sp-empty{padding:26px 12px;text-align:center;color:var(--tx-3);font-size:12.5px;line-height:1.7}
+.sp-empty b{display:block;font-size:22px;margin-bottom:8px;opacity:.5}
+.sp-main{overflow-y:auto;padding:26px 30px 30px;min-width:0}
+.sp-eyebrow{font-size:11px;font-weight:800;letter-spacing:.12em;color:var(--tx-3);text-transform:uppercase}
+.sp-h{font-family:var(--display);font-size:19px;font-weight:800;margin:8px 0 6px;letter-spacing:-.2px}
+.sp-desc{font-size:13px;color:var(--tx-2);line-height:1.65;max-width:560px}
+.sp-ctrl{margin-top:22px;padding:20px;border:1px solid var(--line);border-radius:13px;background:rgba(148,163,184,.035)}
+html[data-theme="light"] .sp-ctrl{background:rgba(15,23,42,.02)}
+.sp-ctrl-row{display:flex;align-items:center;justify-content:space-between;gap:18px}
+.sp-ctrl-lbl{font-size:12.5px;font-weight:700;color:var(--tx-2)}
+.sp-ctrl-val{font-family:var(--mono);font-size:12.5px;color:var(--tx-3)}
+.sp-tip{margin-top:14px;font-size:12px;color:var(--tx-3);line-height:1.6;display:flex;gap:8px;align-items:flex-start}
+.sp-tip svg{flex:none;margin-top:1px;color:var(--amber)}
+.sp-select{
+  width:168px;background:var(--field);border:1px solid #263450;border-radius:9px;color:#dbe4f0;
+  font-family:var(--mono);font-size:12.5px;padding:8.5px 11px;transition:.15s;outline:none;cursor:pointer;
+}
+html[data-theme="light"] .sp-select{border-color:#c9d6ea;background:#fff;color:#1b2534}
+.sp-select:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+.sp-num{
+  width:120px;background:var(--field);border:1px solid #263450;border-radius:9px;color:#dbe4f0;
+  font-family:var(--mono);font-size:12.5px;padding:8.5px 11px;transition:.15s;outline:none;
+}
+html[data-theme="light"] .sp-num{border-color:#c9d6ea;background:#fff;color:#1b2534}
+.sp-num:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+.sp-mini{
+  font-size:12.5px;font-weight:600;padding:8px 16px;border-radius:9px;border:1px solid var(--line-2);
+  background:#121c2e;color:#c3cede;cursor:pointer;transition:.15s;
+}
+html[data-theme="light"] .sp-mini{background:#eef2f9;border-color:#ccd9ec;color:#3a4a60}
+.sp-mini:hover{color:#fff;border-color:#3b82f6;background:#1a2b49}
+html[data-theme="light"] .sp-mini:hover{background:#dbe7fb;color:#1d4ed8}
+.sp-info-val{font-family:var(--display);font-size:22px;font-weight:800;letter-spacing:-.3px}
+.sp-info-val em{font-style:normal;color:var(--cyan)}
+.sp-kv{font-family:var(--mono);font-size:12px;color:var(--tx-3);margin-top:6px;word-break:break-all}
+/* 运行环境：目录行 + 检测结果 */
+.sp-env-row{display:flex;align-items:center;gap:8px;margin-top:9px}
+.sp-env-path{
+  flex:1 1 auto;min-width:0;font-family:var(--mono);font-size:12px;color:#dbe4f0;
+  background:var(--field);border:1px solid #263450;border-radius:9px;padding:8.5px 11px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+html[data-theme="light"] .sp-env-path{background:#fff;border-color:#c9d6ea;color:#1b2534}
+.sp-env-path.auto{color:var(--tx-3);font-style:italic}
+.sp-env-res{margin-top:9px;display:flex;flex-direction:column;gap:7px}
+.sp-env-line{
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:12.5px;color:var(--tx-2);
+  background:rgba(120,150,200,.05);border:1px solid var(--line);border-radius:9px;padding:7px 10px;
+}
+.sp-env-line b{font-weight:600;color:var(--tx);min-width:64px}
+.sp-env-src{
+  font-size:11px;font-weight:600;line-height:1;padding:3px 7px;border-radius:6px;
+  background:rgba(120,150,200,.12);color:var(--tx-3);
+}
+.sp-env-line code{
+  flex:1 1 100%;font-family:var(--mono);font-size:11.5px;color:var(--tx-3);
+  word-break:break-all;margin:0;
+}
+.sp-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--tx-3)}
+.sp-dot.ok{background:var(--green,#34d399);box-shadow:0 0 0 3px rgba(52,211,153,.16)}
+.sp-dot.bad{background:var(--red,#f87171);box-shadow:0 0 0 3px rgba(248,113,113,.16)}
+.sp-foot{
+  flex:none;border-top:1px solid var(--line);padding:11px 16px 11px 18px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.sp-reset{font-size:12.5px;font-weight:600;color:var(--tx-2);background:transparent;border:none;cursor:pointer;padding:6px 8px;border-radius:8px;transition:.15s}
+.sp-reset:hover{color:var(--red);background:rgba(248,113,113,.08)}
+.sp-foot-hint{font-size:11.5px;color:var(--tx-3);font-family:var(--mono)}
+/* 恢复默认 · 二次确认浮层（覆盖于面板内，不跳窗口） */
+.confirm{position:absolute;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(6,10,18,.55);backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:.18s}
+html[data-theme="light"] .confirm{background:rgba(15,23,42,.28)}
+.confirm.show{opacity:1;pointer-events:auto}
+.confirm-card{width:min(340px,86%);background:linear-gradient(180deg,#182339,#131d30);border:1px solid var(--line-2);border-radius:14px;padding:20px 20px 16px;box-shadow:0 26px 60px rgba(0,0,0,.6);transform:translateY(8px) scale(.97);transition:.2s cubic-bezier(.2,.9,.3,1.1)}
+html[data-theme="light"] .confirm-card{background:linear-gradient(180deg,#ffffff,#f7f9fd)}
+.confirm.show .confirm-card{transform:none}
+.confirm-row{display:flex;gap:12px;align-items:flex-start}
+.confirm-ico{width:34px;height:34px;border-radius:10px;flex:none;display:grid;place-items:center;background:rgba(251,191,36,.14);color:var(--amber)}
+.confirm-tt{font-size:14px;font-weight:800;margin-bottom:5px}
+.confirm-ds{font-size:12.5px;color:var(--tx-2);line-height:1.6}
+.confirm-foot{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}
+.confirm-cancel{font-size:12.5px;font-weight:600;padding:7.5px 15px;border-radius:9px;cursor:pointer;transition:.15s;border:1px solid var(--line-2);background:#121c2e;color:#c3cede}
+html[data-theme="light"] .confirm-cancel{background:#eef2f9;border-color:#ccd9ec;color:#3a4a60}
+.confirm-cancel:hover{color:#fff;border-color:#3b82f6;background:#1a2b49}
+html[data-theme="light"] .confirm-cancel:hover{background:#dbe7fb;color:#1d4ed8}
+.confirm-ok{font-size:12.5px;font-weight:700;padding:7.5px 16px;border-radius:9px;cursor:pointer;border:none;color:#fff;background:linear-gradient(180deg,#f87171,#dc2626);box-shadow:0 2px 10px rgba(220,38,38,.35);transition:.15s}
+.confirm-ok:hover{filter:brightness(1.08)}
 .switch{position:relative;width:42px;height:24px;flex:none;cursor:pointer}
 .switch input{
   appearance:none;-webkit-appearance:none;display:block;width:42px;height:24px;margin:0;
@@ -1092,8 +1205,6 @@ html[data-theme="light"] .modal.standalone .modal-x:hover{background:#dbe4f2}
 }
 .switch input:checked{background:#2563eb}
 .switch input:checked::after{left:22px;background:#fff}
-#setTheme{flex:none}
-.modal-settings .modal-foot{border-top:1px solid var(--line);justify-content:space-between;padding:13px 22px}
 
 /* ---------- screenshot flash ---------- */
 .flash{position:fixed;inset:0;z-index:300;background:#fff;opacity:0;pointer-events:none}
@@ -1418,7 +1529,6 @@ html[data-theme="light"] .kv-head{color:#54657d}
 html[data-theme="light"] .custom-row input{border-color:#c9d6ea;background:#ffffff;color:#1b2534}
 html[data-theme="light"] .custom-row input:focus{border-color:var(--blue)}
 html[data-theme="light"] .custom-row input::placeholder{color:#a3b1c4}
-html[data-theme="light"] .set-input{border-color:#c9d6ea;background:#ffffff;color:#1b2534}
 html[data-theme="light"] .switch input{background:#c9d6ea}
 html[data-theme="light"] .switch input::after{background:#ffffff}
 html[data-theme="light"] .switch input:checked{background:#2563eb}
@@ -1630,6 +1740,7 @@ html[data-theme="light"] .mf-ops button.mf-close:hover{background:#dc2626;color:
                   </span>
                   <span class="a-text"><b>日志抓取</b><small>logcat 导出保存到电脑</small></span>
                 </button>
+
                 <!-- 查看APK信息：纯本地解析，不依赖设备在线（无 needDev 守卫） -->
                 <button class="card tile rise d4" id="actApkInfo" title="解析本机 APK 的包名/签名/权限">
                   <span class="a-icon violet">
@@ -2004,6 +2115,51 @@ html[data-theme="light"] .mf-ops button.mf-close:hover{background:#dc2626;color:
       </div>
       <div class="mf-body" id="mfBody"></div>
     </div>
+
+    <!-- 设置面板（非模态浮动 · 左分组列表 + 右单项内容） -->
+    <div class="sp" id="sp" hidden>
+      <div class="sp-head" id="spHead">
+        <span class="sp-title">设置 <span class="bdg">非模态</span></span>
+        <span class="sp-nonmodal"><i></i>面板外仍可操作</span>
+        <button class="sp-x" id="spClose" title="关闭（Esc）">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="sp-body">
+        <div class="sp-side">
+          <div class="sp-search">
+            <div class="box">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+              <input id="spSearch" placeholder="搜索设置项…" spellcheck="false" autocomplete="off">
+              <button class="sp-clear" id="spClear" hidden title="清除">×</button>
+            </div>
+          </div>
+          <div class="sp-list" id="spList"></div>
+        </div>
+        <div class="sp-main" id="spMain"></div>
+      </div>
+      <div class="sp-foot">
+        <button class="sp-reset" id="spReset">恢复默认</button>
+        <span class="sp-foot-hint">设置即时生效</span>
+      </div>
+      <div class="confirm" id="confirmReset" hidden>
+        <div class="confirm-card">
+          <div class="confirm-row">
+            <div class="confirm-ico">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3.5 21 19H3z"/><path d="M12 10v4M12 17v.2"/></svg>
+            </div>
+            <div>
+              <div class="confirm-tt">恢复默认设置？</div>
+              <div class="confirm-ds">所有设置项将重置为出厂默认值，当前的自定义配置会丢失，此操作不可撤销。</div>
+            </div>
+          </div>
+          <div class="confirm-foot">
+            <button class="confirm-cancel" id="confirmNo">取消</button>
+            <button class="confirm-ok" id="confirmYes">确认恢复</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -2038,161 +2194,6 @@ html[data-theme="light"] .mf-ops button.mf-close:hover{background:#dc2626;color:
     <div class="modal-foot">
       <button class="btn btn-plain" data-close>取消</button>
       <button class="btn btn-primary" id="mConnectBtn">连接</button>
-    </div>
-  </div>
-
-  <!-- 设置 -->
-  <div class="modal modal-settings" id="modalSettings" hidden>
-    <div class="modal-head">
-      <span class="modal-title">设置</span>
-      <button class="modal-x" data-close>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
-      </button>
-    </div>
-    <div class="set-layout">
-      <nav class="set-nav" id="setNav">
-        <button class="active" data-p="general">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-          通用
-        </button>
-        <button data-p="appearance">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/></svg>
-          外观
-        </button>
-        <button data-p="device">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
-          设备与控制台
-        </button>
-        <button data-p="mirror">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 17.5V21"/></svg>
-          镜像预览
-        </button>
-        <button data-p="about">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-          关于
-        </button>
-      </nav>
-      <div class="set-panels">
-        <div class="set-panel active" data-p="general">
-          <div class="set-panel-head">通用</div>
-          <div class="set-row">
-            <div class="set-info"><div class="set-name">关闭时最小化到托盘</div><div class="set-desc">点击关闭按钮时最小化到托盘，而不是退出程序</div></div>
-            <label class="switch"><input type="checkbox" id="setTray" checked></label>
-          </div>
-          <div class="set-row">
-            <div class="set-info"><div class="set-name">启动时自动连接上次设备</div><div class="set-desc">打开软件后自动连接上一次使用的设备</div></div>
-            <label class="switch"><input type="checkbox" id="setAutoConn" checked></label>
-          </div>
-        </div>
-        <div class="set-panel" data-p="appearance">
-          <div class="set-panel-head">外观</div>
-          <div class="set-row">
-            <div class="set-info"><div class="set-name">界面主题</div><div class="set-desc">切换暗色 / 浅色显示效果</div></div>
-            <div class="seg" id="setTheme">
-              <button data-t="dark">暗色</button>
-              <button data-t="light">浅色</button>
-            </div>
-          </div>
-          <div class="set-row">
-            <div class="set-info"><div class="set-name">控制台字号</div><div class="set-desc">日志文字大小（像素）</div></div>
-            <select id="setConFont" class="set-input">
-              <option value="12">12 px</option>
-              <option value="13">13 px</option>
-              <option value="14">14 px</option>
-            </select>
-          </div>
-        </div>
-        <div class="set-panel" data-p="device">
-          <div class="set-panel-head">设备与控制台</div>
-          <div class="set-row">
-            <div class="set-info"><div class="set-name">设备轮询间隔</div><div class="set-desc">设备列表自动刷新连接状态的间隔（毫秒）</div></div>
-            <select id="setPollMs" class="set-input">
-              <option value="1000">1 秒</option>
-              <option value="2000">2 秒</option>
-              <option value="3000">3 秒</option>
-              <option value="5000">5 秒</option>
-            </select>
-          </div>
-          <div class="set-row">
-            <div class="set-info"><div class="set-name">逐条发送间隔</div><div class="set-desc">按键模拟中拼接键值的发送间隔（毫秒）</div></div>
-            <input type="number" id="setInterval" class="set-input" min="50" max="2000" step="50" value="200">
-          </div>
-          <div class="set-row">
-            <div class="set-info"><div class="set-name">控制台日志上限</div><div class="set-desc">超出上限后自动丢弃最早的日志</div></div>
-            <select id="setLogCap" class="set-input">
-              <option value="200">200 行</option>
-              <option value="400">400 行</option>
-              <option value="1000">1000 行</option>
-            </select>
-          </div>
-          <div class="set-row">
-            <div class="set-info"><div class="set-name">实时日志默认级别</div><div class="set-desc">打开实时日志时的初始过滤级别（含该级别及以上）</div></div>
-            <select id="setLcLevel" class="set-input">
-              <option value="V">Verbose</option>
-              <option value="D">Debug</option>
-              <option value="I">Info</option>
-              <option value="W">Warn</option>
-              <option value="E">Error</option>
-            </select>
-          </div>
-          <div class="set-row">
-            <div class="set-info"><div class="set-name">实时日志自动滚动</div><div class="set-desc">新日志到达时自动滚动到底部，可被 Ctrl+F 查找临时打断</div></div>
-            <label class="switch"><input type="checkbox" id="setLcAuto" checked></label>
-          </div>
-        </div>
-        <div class="set-panel" data-p="mirror">
-          <div class="set-panel-head">镜像预览</div>
-          <div class="set-row">
-            <div class="set-info"><div class="set-name">画面最大尺寸</div><div class="set-desc">scrcpy 视频流最长的边（像素），越小越流畅</div></div>
-            <select id="setMirrorSize" class="set-input">
-              <option value="1920">1920（原始）</option>
-              <option value="1280">1280</option>
-              <option value="1024">1024</option>
-              <option value="800">800</option>
-            </select>
-          </div>
-          <div class="set-row">
-            <div class="set-info"><div class="set-name">视频码率</div><div class="set-desc">越高画质越好，占用的转发带宽越大</div></div>
-            <select id="setMirrorBitrate" class="set-input">
-              <option value="4">4 Mbps</option>
-              <option value="8">8 Mbps</option>
-              <option value="12">12 Mbps</option>
-              <option value="20">20 Mbps</option>
-            </select>
-          </div>
-          <div class="set-row">
-            <div class="set-info"><div class="set-name">最大帧率</div><div class="set-desc">限制 scrcpy 采集帧率，省电减载</div></div>
-            <select id="setMirrorFps" class="set-input">
-              <option value="30">30 fps</option>
-              <option value="60">60 fps</option>
-              <option value="120">120 fps</option>
-            </select>
-          </div>
-          <div class="set-row">
-            <div class="set-info"><div class="set-name">浮窗保持置顶</div><div class="set-desc">独立窗口模式下，scrcpy 预览窗始终在其他窗口之上</div></div>
-            <label class="switch"><input type="checkbox" id="setMirrorTop" checked></label>
-          </div>
-        </div>
-        <div class="set-panel" data-p="about">
-          <div class="set-panel-head">关于</div>
-          <div class="set-row">
-            <div class="set-info"><div class="set-name">EasyADB</div><div class="set-desc">版本 v2.4.1 · adb over TCP/IP 演示版</div></div>
-            <button class="mini-btn" id="setCheckUpdate">检查更新</button>
-          </div>
-          <div class="set-row">
-            <div class="set-info"><div class="set-name">应用数据目录</div><div class="set-desc">%LOCALAPPDATA%/EasyADB/（platform-tools · scrcpy · 数据库 · 临时文件）</div></div>
-            <button class="mini-btn" id="setOpenDataDir">打开目录</button>
-          </div>
-          <div class="set-row">
-            <div class="set-info"><div class="set-name">关于本项目</div><div class="set-desc">纯前端演示应用，所有 ADB 操作均为本地模拟</div></div>
-            <span class="tag-sys">Demo</span>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="modal-foot">
-      <button class="btn btn-plain" id="setReset">恢复默认</button>
-      <button class="btn btn-primary" data-close>完成</button>
     </div>
   </div>
 
@@ -4654,14 +4655,16 @@ function sendCustom(){
 $('#customSend').addEventListener('click', sendCustom);
 $('#customKc').addEventListener('keydown', function(e){ if (e.key === 'Enter') sendCustom(); });
 
-/* ---------------- 设置页 ---------------- */
+/* ---------------- 设置面板（非模态浮动 · 左分组列表 + 右单项内容） ---------------- */
 var DEFAULT_SETTINGS = {
   minToTray:true, autoConn:true, interval:200, logCap:400, conFont:13,
   pollMs:2000, lcLevel:'D', lcAuto:true,
-  mirrorSize:1920, mirrorBitrate:8, mirrorFps:60, mirrorTop:true
+  mirrorSize:1920, mirrorBitrate:8, mirrorFps:60, mirrorTop:true,
+  platformToolsDir:'', buildToolsDir:'', scrcpyDir:''
 };
 var SETTINGS_KEYS = ['minToTray','autoConn','interval','logCap','conFont',
-                     'pollMs','lcLevel','lcAuto','mirrorSize','mirrorBitrate','mirrorFps','mirrorTop'];
+                     'pollMs','lcLevel','lcAuto','mirrorSize','mirrorBitrate','mirrorFps','mirrorTop',
+                     'platformToolsDir','buildToolsDir','scrcpyDir'];
 var settings = Object.assign({}, DEFAULT_SETTINGS);
 try {
   var _savedSettings = JSON.parse(localStorage.getItem('easyadb-settings') || 'null');
@@ -4680,130 +4683,353 @@ function applyConFont(){
 function updateKeyTip(){
   $('#keyTip').textContent = '键值通过 "+" 拼接可逐条发送，间隔 ' + settings.interval + 'ms';
 }
-function showPanel(p){
-  $$('#setNav button').forEach(function(b){ b.classList.toggle('active', b.dataset.p === p); });
-  $$('#modalSettings .set-panel').forEach(function(pn){ pn.classList.toggle('active', pn.dataset.p === p); });
+
+/* 设置项图标 */
+var SP_ICO = {
+  tray:'<path d="M3 14h5l1.5 2.5h5L16 14h5"/><rect x="3" y="4.5" width="18" height="15" rx="2.5"/>',
+  conn:'<path d="M12 3v7"/><path d="M7.5 8.2a6 6 0 1 0 9 0"/>',
+  theme:'<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/>',
+  font:'<path d="M5 19 12 5l7 14"/><path d="M8 14h8"/>',
+  clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  bolt:'<path d="M13 3 5 13h6l-1 8 8-10h-6z"/>',
+  list:'<path d="M4 6.5h16M4 12h16M4 17.5h10"/>',
+  funnel:'<path d="M3 5h18l-7 8v6l-4-2v-4z"/>',
+  down:'<path d="M12 4v13"/><path d="m6.5 11.5 5.5 5.5 5.5-5.5"/>',
+  monitor:'<rect x="2.5" y="4.5" width="19" height="13" rx="2"/><path d="M8 21h8M12 17.5V21"/>',
+  signal:'<path d="M4 20V10M9.3 20V5M14.7 20v-7M20 20V8"/>',
+  gauge:'<path d="M4.5 18a9 9 0 1 1 15 0"/><path d="m12 14 4-4"/>',
+  pin:'<path d="M12 21s6.5-5.2 6.5-10a6.5 6.5 0 1 0-13 0C5.5 15.8 12 21 12 21z"/><circle cx="12" cy="11" r="2.4"/>',
+  info:'<circle cx="12" cy="12" r="8.5"/><path d="M12 16v-4.5M12 8.2v.2"/>',
+  folder:'<path d="M3.5 6.5h6l2 2.5h9v9.5h-17z"/>',
+  refresh:'<path d="M20 11a8 8 0 1 0-.6 4"/><path d="M20 4.5V11h-6.5"/>',
+  bin:'<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="m7.5 9.5 2.5 2.5-2.5 2.5M12.5 15h4"/>',
+  box:'<path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9z"/><path d="m3.5 7.5 8.5 4.5 8.5-4.5M12 12v9"/>',
+  scan:'<path d="M3.5 8V5.5A2 2 0 0 1 5.5 3.5H8M16 3.5h2.5a2 2 0 0 1 2 2V8M20.5 16v2.5a2 2 0 0 1-2 2H16M8 20.5H5.5a2 2 0 0 1-2-2V16"/><path d="M3.5 12h17"/>'
+};
+function spIco(k){
+  return '<svg class="sp-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + (SP_ICO[k]||'') + '</svg>';
 }
-function applySettingsUI(){
-  $('#setTray').checked = settings.minToTray;
-  $('#setAutoConn').checked = settings.autoConn;
-  $('#setInterval').value = settings.interval;
-  $('#setLogCap').value = String(settings.logCap);
-  $('#setConFont').value = String(settings.conFont);
-  $('#setPollMs').value = String(settings.pollMs);
-  $('#setLcLevel').value = settings.lcLevel;
-  $('#setLcAuto').checked = settings.lcAuto;
-  $('#setMirrorSize').value = String(settings.mirrorSize);
-  $('#setMirrorBitrate').value = String(settings.mirrorBitrate);
-  $('#setMirrorFps').value = String(settings.mirrorFps);
-  $('#setMirrorTop').checked = settings.mirrorTop;
-  var t = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
-  $$('#setTheme button').forEach(function(b){ b.classList.toggle('active', b.dataset.t === t); });
-  updateKeyTip();
-  showPanel('general');
+var SP_TIP = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4.5M12 8.2v.2"/></svg>';
+
+/* 分组 → 设置项。type: toggle|seg|select|number|info|action
+   与旧设置面板的 12 项一一对应，副作用在 spApply 中保留 */
+var SP_GROUPS = [
+  { name:'通用', items:[
+    { id:'minToTray', ico:'tray', name:'关闭时最小化到托盘', desc:'点击关闭按钮时最小化到托盘，而不是退出程序。', type:'toggle' },
+    { id:'autoConn',  ico:'conn', name:'启动时自动连接上次设备', desc:'打开软件后自动连接上一次使用的设备。', type:'toggle' }
+  ]},
+  { name:'外观', items:[
+    { id:'theme',   ico:'theme', name:'界面主题', desc:'切换暗色 / 浅色显示效果。', type:'seg', opts:[['dark','暗色'],['light','浅色']] },
+    { id:'conFont', ico:'font',  name:'控制台字号', desc:'日志文字大小（像素）。', type:'select', cast:'int', opts:[[12,'12 px'],[13,'13 px'],[14,'14 px']] }
+  ]},
+  { name:'设备与控制台', items:[
+    { id:'pollMs',   ico:'clock',  name:'设备轮询间隔', desc:'设备列表自动刷新连接状态的间隔。', type:'select', cast:'int', opts:[[1000,'1 秒'],[2000,'2 秒'],[3000,'3 秒'],[5000,'5 秒']] },
+    { id:'interval', ico:'bolt',   name:'逐条发送间隔', desc:'按键模拟中拼接键值的发送间隔（毫秒）。', type:'number', cast:'int', min:50, max:2000, step:50 },
+    { id:'logCap',   ico:'list',   name:'控制台日志上限', desc:'超出上限后自动丢弃最早的日志。', type:'select', cast:'int', opts:[[200,'200 行'],[400,'400 行'],[1000,'1000 行']] },
+    { id:'lcLevel',  ico:'funnel', name:'实时日志默认级别', desc:'打开实时日志时的初始过滤级别（含该级别及以上）。', type:'select', opts:[['V','Verbose'],['D','Debug'],['I','Info'],['W','Warn'],['E','Error']] },
+    { id:'lcAuto',   ico:'down',   name:'实时日志自动滚动', desc:'新日志到达时自动滚动到底部。', type:'toggle' }
+  ]},
+  { name:'镜像预览', items:[
+    { id:'mirrorSize',    ico:'monitor', name:'画面最大尺寸', desc:'scrcpy 视频流最长的边（像素），越小越流畅。', type:'select', cast:'int', opts:[[1920,'1920（原始）'],[1280,'1280'],[1024,'1024'],[800,'800']] },
+    { id:'mirrorBitrate', ico:'signal',  name:'视频码率', desc:'越高画质越好，占用的转发带宽越大。', type:'select', cast:'int', opts:[[4,'4 Mbps'],[8,'8 Mbps'],[12,'12 Mbps'],[20,'20 Mbps']] },
+    { id:'mirrorFps',     ico:'gauge',   name:'最大帧率', desc:'限制 scrcpy 采集帧率，省电减载。', type:'select', cast:'int', opts:[[30,'30 fps'],[60,'60 fps'],[120,'120 fps']] },
+    { id:'mirrorTop',     ico:'pin',     name:'浮窗保持置顶', desc:'独立窗口模式下，scrcpy 预览窗始终在其他窗口之上。', type:'toggle' }
+  ]},
+  { name:'运行环境', items:[
+    { id:'platformToolsDir', ico:'bin',  name:'platform-tools 目录', desc:'adb 所在目录，设备连接、命令执行、文件传输均依赖。留空自动检测：优先使用数据目录下的 platform-tools，其次系统 PATH。', type:'env',
+      probe:function(v){
+        return v
+          ? [{ label:'adb', path:v + '/adb.exe', src:'已配置' }]
+          : [{ label:'adb', path:'%LOCALAPPDATA%/EasyADB/platform-tools/adb.exe', src:'默认位置' }];
+      } },
+    { id:'buildToolsDir', ico:'box',  name:'Android build-tools 目录', desc:'aapt 与 apksigner 所在目录，APK 信息解析依赖。可直接选 build-tools 根目录（自动取版本号最高的一个）或某个具体版本目录；留空则从系统 PATH 查找。', type:'env',
+      probe:function(v){
+        if (!v) return [
+          { label:'aapt',      path:null, src:'未找到' },
+          { label:'apksigner', path:null, src:'未找到' }
+        ];
+        var base = v.replace(/\/+$/, '') + '/';
+        return [
+          { label:'aapt',      path:base + '35.0.0/aapt.exe',      src:'已配置' },
+          { label:'apksigner', path:base + '35.0.0/apksigner.bat', src:'已配置' }
+        ];
+      } },
+    { id:'scrcpyDir', ico:'monitor', name:'scrcpy 目录', desc:'实时预览依赖的 scrcpy.exe 所在目录（可选中 scrcpy-win64 或其上一级）。留空自动检测：数据目录 tool/scrcpy-win64、运行目录相对路径。', type:'env',
+      probe:function(v){
+        return v
+          ? [{ label:'scrcpy', path:v + '/scrcpy.exe', src:'已配置' }]
+          : [{ label:'scrcpy', path:null, src:'未找到' }];
+      } },
+    { id:'_recheck', ico:'scan', name:'重新检测', desc:'重新扫描上述三项依赖，检测仅读取文件系统，不启动任何外部进程。', type:'action', btn:'立即重新检测' }
+  ]},
+  { name:'关于', items:[
+    { id:'_version', ico:'info',    name:'EasyADB 版本', desc:'当前运行版本信息。', type:'info', val:'v2.4.1', sub:'adb over TCP/IP 演示版 · Compose Multiplatform 重写版' },
+    { id:'_dataDir', ico:'folder',  name:'应用数据目录', desc:'platform-tools · scrcpy · 数据库 · 临时文件。', type:'action', btn:'打开目录', val:'%LOCALAPPDATA%/EasyADB/' },
+    { id:'_update',  ico:'refresh', name:'检查更新', desc:'检查是否有新版本可用。', type:'action', btn:'检查更新' }
+  ]}
+];
+var SP_FLAT = [];
+SP_GROUPS.forEach(function(g){ g.items.forEach(function(it){ it._group = g.name; SP_FLAT.push(it); }); });
+function spById(id){ for (var i=0;i<SP_FLAT.length;i++){ if (SP_FLAT[i].id===id) return SP_FLAT[i]; } return null; }
+
+/* 当前值读取 */
+function spValue(it){
+  if (it.id === 'theme') return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+  if (it.type === 'info' || it.type === 'action') return null;
+  return settings[it.id];
 }
-$('#btnSettings').addEventListener('click', function(){
-  applySettingsUI();
-  openModal('modalSettings');
-});
-$$('.set-nav button').forEach(function(b){
-  b.addEventListener('click', function(){ showPanel(this.dataset.p); });
-});
-$('#setTray').addEventListener('change', function(){ settings.minToTray = this.checked; saveSettings(); });
-$('#setAutoConn').addEventListener('change', function(){ settings.autoConn = this.checked; saveSettings(); });
-$('#setPollMs').addEventListener('change', function(){
-  settings.pollMs = parseInt(this.value, 10);
-  saveSettings();
-  if (typeof pollTimer === 'number'){ clearInterval(pollTimer); pollTimer = setInterval(pollTick, settings.pollMs); }
-  toast('设备轮询间隔已设为 ' + settings.pollMs / 1000 + ' 秒', 'ok');
-});
-$('#setLcLevel').addEventListener('change', function(){
-  settings.lcLevel = this.value;
-  saveSettings();
-  /* 即时生效：同步实时日志视图的级别阈值 */
-  lcLevelThreshold = LC_LEVELS.indexOf(this.value);
-  $('#lcLvlCur').textContent = this.value;
-  lcRender();
-  toast('实时日志默认级别已设为 ' + this.value, 'ok');
-});
-$('#setLcAuto').addEventListener('change', function(){
-  settings.lcAuto = this.checked;
-  saveSettings();
-  lcAutoScroll = this.checked;
-  var b = $('#lcAuto');
-  b.classList.toggle('on', lcAutoScroll);
-  b.title = lcAutoScroll ? '自动滚动（点击关闭）' : '自动滚动（点击开启）';
-  lcScrollBottom(false);
-});
-$('#setMirrorSize').addEventListener('change', function(){
-  settings.mirrorSize = parseInt(this.value, 10);
-  saveSettings();
-  toast('镜像画面最大尺寸已设为 ' + this.value + 'px，下次启动预览生效', 'ok');
-});
-$('#setMirrorBitrate').addEventListener('change', function(){
-  settings.mirrorBitrate = parseInt(this.value, 10);
-  saveSettings();
-  toast('视频码率已设为 ' + this.value + ' Mbps，下次启动预览生效', 'ok');
-});
-$('#setMirrorFps').addEventListener('change', function(){
-  settings.mirrorFps = parseInt(this.value, 10);
-  saveSettings();
-  toast('最大帧率已设为 ' + this.value + ' fps，下次启动预览生效', 'ok');
-});
-$('#setMirrorTop').addEventListener('change', function(){
-  settings.mirrorTop = this.checked;
-  saveSettings();
-  var w = $('#mirrorFloat');
-  w.style.zIndex = this.checked ? '' : '50';
-  toast(this.checked ? '浮窗已设为保持置顶' : '浮窗不再保持置顶', 'ok');
-});
-$('#setOpenDataDir').addEventListener('click', function(){
-  addLog('explorer "%LOCALAPPDATA%\\EasyADB"', 'cmd');
-  toast('已在资源管理器中打开应用数据目录（演示）', 'info');
-});
-$$('#setTheme button').forEach(function(b){
-  b.addEventListener('click', function(){ applyTheme(b.dataset.t); applySettingsUI(); });
-});
-$('#setInterval').addEventListener('change', function(){
-  var v = parseInt(this.value, 10);
-  if (isNaN(v) || v < 50 || v > 2000){
+
+var spSel = 'minToTray', spQ = '';
+
+/* 左栏：分组 + 设置项，搜索时只留匹配项 */
+function spEsc(s){ return String(s).replace(/[&<>]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }); }
+function spHi(text, q){
+  var t = spEsc(text);
+  if (!q) return t;
+  var k = t.toLowerCase().indexOf(q.toLowerCase());
+  if (k < 0) return t;
+  return t.slice(0,k) + '<mark>' + t.slice(k, k+q.length) + '</mark>' + t.slice(k+q.length);
+}
+function spRenderList(){
+  var q = spQ.trim(), html = '', total = 0;
+  SP_GROUPS.forEach(function(g){
+    var hit = g.items.filter(function(it){
+      return !q || it.name.toLowerCase().indexOf(q.toLowerCase()) >= 0 || it.desc.toLowerCase().indexOf(q.toLowerCase()) >= 0;
+    });
+    if (!hit.length) return;
+    total += hit.length;
+    html += '<div class="sp-group">' + spEsc(g.name) + '</div>';
+    hit.forEach(function(it){
+      html += '<div class="sp-item' + (it.id === spSel ? ' active' : '') + '" data-id="' + it.id + '">'
+        + spIco(it.ico)
+        + '<span class="sp-nm">' + spHi(it.name, q) + '</span>'
+        + '<svg class="sp-go" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>'
+        + '</div>';
+    });
+  });
+  if (!total) html = '<div class="sp-empty"><b>∅</b>未找到设置项<br>试试「轮询」「日志」「主题」等关键词</div>';
+  $('#spList').innerHTML = html;
+  $$('#spList .sp-item').forEach(function(el){
+    el.addEventListener('click', function(){ spSelect(el.dataset.id); });
+  });
+}
+
+/* 右栏：选中项的名称 + 说明 + 控件 */
+function spRenderMain(it){
+  if (!it){ $('#spMain').innerHTML = ''; return; }
+  var val = spValue(it), ctrl = '';
+  if (it.type === 'toggle'){
+    ctrl = '<div class="sp-ctrl"><div class="sp-ctrl-row"><span class="sp-ctrl-lbl">' + (val ? '已开启' : '已关闭') + '</span>'
+      + '<label class="switch"><input type="checkbox"' + (val ? ' checked' : '') + ' data-sp-toggle></label></div></div>'
+      + '<div class="sp-tip">' + SP_TIP + '改动立即生效，无需保存。</div>';
+  } else if (it.type === 'seg'){
+    ctrl = '<div class="sp-ctrl"><div class="seg">' + it.opts.map(function(o){
+      return '<button data-sp-seg="' + o[0] + '"' + (o[0] === val ? ' class="active"' : '') + '>' + o[1] + '</button>';
+    }).join('') + '</div></div>';
+  } else if (it.type === 'select'){
+    ctrl = '<div class="sp-ctrl"><div class="sp-ctrl-row"><span class="sp-ctrl-lbl">当前值</span>'
+      + '<select class="sp-select" data-sp-select>' + it.opts.map(function(o){
+        return '<option value="' + o[0] + '"' + (String(o[0]) === String(val) ? ' selected' : '') + '>' + o[1] + '</option>';
+      }).join('') + '</select></div></div>';
+  } else if (it.type === 'number'){
+    ctrl = '<div class="sp-ctrl"><div class="sp-ctrl-row"><span class="sp-ctrl-lbl">数值（' + it.min + ' – ' + it.max + '）</span>'
+      + '<input class="sp-num" type="number" value="' + val + '" min="' + it.min + '" max="' + it.max + '" step="' + it.step + '" data-sp-num></div></div>';
+  } else if (it.type === 'info'){
+    ctrl = '<div class="sp-ctrl"><div class="sp-info-val">Easy<em>ADB</em> ' + spEsc(it.val) + '</div>'
+      + '<div class="sp-kv">' + spEsc(it.sub || '') + '</div></div>';
+  } else if (it.type === 'action'){
+    ctrl = '<div class="sp-ctrl">' + (it.val ? '<div class="sp-kv" style="margin:0 0 14px">' + spEsc(it.val) + '</div>' : '')
+      + '<button class="sp-mini" data-sp-act>' + spEsc(it.btn) + '</button></div>';
+  } else if (it.type === 'env'){
+    var pv = typeof it.probe === 'function' ? it.probe(val) : it.probe;
+    var list = pv instanceof Array ? pv : [pv];
+    ctrl = '<div class="sp-ctrl">'
+      + '<div class="sp-ctrl-lbl">工具目录</div>'
+      + '<div class="sp-env-row"><div class="sp-env-path' + (val ? '' : ' auto') + '">'
+      + (val ? spEsc(val) : '自动检测') + '</div>'
+      + '<button class="sp-mini" data-sp-env-pick>' + (val ? '更改' : '选择目录') + '</button>'
+      + (val ? '<button class="sp-mini" data-sp-env-clear>清除</button>' : '') + '</div>'
+      + '<div class="sp-ctrl-lbl" style="margin-top:16px">检测结果</div>'
+      + '<div class="sp-env-res">' + list.map(function(pr){
+          return '<div class="sp-env-line"><i class="sp-dot' + (pr.path ? ' ok' : ' bad') + '"></i>'
+            + '<b>' + spEsc(pr.label) + '</b>'
+            + '<span class="sp-env-src">' + spEsc(pr.src) + '</span>'
+            + '<code>' + spEsc(pr.path || '请指定目录或安装后重新检测') + '</code></div>';
+        }).join('') + '</div>'
+      + '</div>';
+  }
+  $('#spMain').innerHTML =
+    '<div class="sp-eyebrow">' + spEsc(it._group) + '</div>'
+    + '<div class="sp-h">' + spEsc(it.name) + '</div>'
+    + '<div class="sp-desc">' + spEsc(it.desc) + '</div>' + ctrl;
+  spBind(it);
+}
+function spBind(it){
+  var tg = $('#spMain [data-sp-toggle]');
+  if (tg) tg.addEventListener('change', function(){ spApply(it, this.checked); });
+  $$('#spMain [data-sp-seg]').forEach(function(b){
+    b.addEventListener('click', function(){ spApply(it, b.dataset.spSeg); });
+  });
+  var sl = $('#spMain [data-sp-select]');
+  if (sl) sl.addEventListener('change', function(){ spApply(it, this.value); });
+  var nm = $('#spMain [data-sp-num]');
+  if (nm) nm.addEventListener('change', function(){ spApply(it, this.value); });
+  var ac = $('#spMain [data-sp-act]');
+  if (ac) ac.addEventListener('click', function(){ spAction(it.id); });
+  var ep = $('#spMain [data-sp-env-pick]');
+  if (ep) ep.addEventListener('click', function(){
+    var demo = { platformToolsDir:'C:/Android/Sdk/platform-tools',
+                 buildToolsDir:'C:/Android/Sdk/build-tools',
+                 scrcpyDir:'C:/Tools/scrcpy-win64' };
+    settings[it.id] = demo[it.id] || 'C:/Android/Sdk';
+    saveSettings();
+    toast('已选择目录（演示）：' + settings[it.id], 'ok');
+    spRenderMain(it);
+  });
+  var ec = $('#spMain [data-sp-env-clear]');
+  if (ec) ec.addEventListener('click', function(){
+    settings[it.id] = ''; saveSettings();
+    toast('已清除，回到自动检测', 'info'); spRenderMain(it);
+  });
+}
+function spSelect(id){
+  if (!spById(id)) return;
+  spSel = id;
+  spRenderList();
+  spRenderMain(spById(id));
+}
+
+/* 变更：写库 + 副作用（完整保留旧设置面板行为） */
+function spApply(it, raw){
+  var v = it.cast === 'int' ? parseInt(raw, 10) : raw;
+  if (it.id === 'interval' && (isNaN(v) || v < 50 || v > 2000)){
     toast('间隔需在 50 – 2000ms 之间', 'err');
-    this.value = settings.interval;
+    spRenderMain(it);
     return;
   }
-  settings.interval = v;
-  saveSettings();
-  updateKeyTip();
-  toast('逐条发送间隔已设为 ' + v + 'ms', 'ok');
+  switch (it.id){
+    case 'minToTray': settings.minToTray = v; saveSettings(); break;
+    case 'autoConn':  settings.autoConn = v; saveSettings(); break;
+    case 'theme':     applyTheme(v); break;
+    case 'conFont':   settings.conFont = v; saveSettings(); applyConFont(); toast('控制台字号已设为 ' + v + 'px', 'ok'); break;
+    case 'pollMs':
+      settings.pollMs = v; saveSettings();
+      if (typeof pollTimer === 'number'){ clearInterval(pollTimer); pollTimer = setInterval(pollTick, settings.pollMs); }
+      toast('设备轮询间隔已设为 ' + settings.pollMs / 1000 + ' 秒', 'ok');
+      break;
+    case 'interval':  settings.interval = v; saveSettings(); updateKeyTip(); toast('逐条发送间隔已设为 ' + v + 'ms', 'ok'); break;
+    case 'logCap':    settings.logCap = v; saveSettings(); toast('日志上限已设为 ' + settings.logCap + ' 行', 'ok'); break;
+    case 'lcLevel':
+      settings.lcLevel = v; saveSettings();
+      lcLevelThreshold = LC_LEVELS.indexOf(v);
+      $('#lcLvlCur').textContent = v;
+      lcRender();
+      toast('实时日志默认级别已设为 ' + v, 'ok');
+      break;
+    case 'lcAuto':
+      settings.lcAuto = v; saveSettings();
+      lcAutoScroll = v;
+      var b = $('#lcAuto');
+      b.classList.toggle('on', lcAutoScroll);
+      b.title = lcAutoScroll ? '自动滚动（点击关闭）' : '自动滚动（点击开启）';
+      lcScrollBottom(false);
+      break;
+    case 'mirrorSize':    settings.mirrorSize = v; saveSettings(); toast('镜像画面最大尺寸已设为 ' + v + 'px，下次启动预览生效', 'ok'); break;
+    case 'mirrorBitrate': settings.mirrorBitrate = v; saveSettings(); toast('视频码率已设为 ' + v + ' Mbps，下次启动预览生效', 'ok'); break;
+    case 'mirrorFps':     settings.mirrorFps = v; saveSettings(); toast('最大帧率已设为 ' + v + ' fps，下次启动预览生效', 'ok'); break;
+    case 'mirrorTop':
+      settings.mirrorTop = v; saveSettings();
+      var w = $('#mirrorFloat');
+      if (w) w.style.zIndex = v ? '' : '50';
+      toast(v ? '浮窗已设为保持置顶' : '浮窗不再保持置顶', 'ok');
+      break;
+  }
+  spRenderMain(it);
+}
+function spAction(id){
+  if (id === '_dataDir'){
+    addLog('explorer "%LOCALAPPDATA%\\EasyADB"', 'cmd');
+    toast('已在资源管理器中打开应用数据目录（演示）', 'info');
+  } else if (id === '_update'){
+    toast('当前已是最新版本 v2.4.1', 'ok');
+  } else if (id === '_recheck'){
+    toast('已重新检测三项依赖（仅读取文件系统）', 'info');
+    spRenderMain(spById(spSel));
+  }
+}
+
+/* 面板开关 / 拖拽 / 搜索 */
+var spEl = $('#sp'), spHead = $('#spHead'), spDrag = null;
+function spOpen(){
+  spEl.style.transform = ''; spEl.style.left = ''; spEl.style.top = '';
+  spEl.hidden = false;
+}
+function spClose(){ spEl.hidden = true; }
+$('#btnSettings').addEventListener('click', function(){
+  $('#spSearch').value = ''; spQ = ''; $('#spClear').hidden = true;
+  updateKeyTip();                       /* 同步按键提示文案（旧 applySettingsUI 行为） */
+  spRenderList(); spRenderMain(spById(spSel));
+  spOpen();
 });
-$('#setLogCap').addEventListener('change', function(){
-  settings.logCap = parseInt(this.value, 10);
-  saveSettings();
-  toast('日志上限已设为 ' + settings.logCap + ' 行', 'ok');
+$('#spClose').addEventListener('click', spClose);
+$('#spSearch').addEventListener('input', function(){
+  spQ = this.value;
+  $('#spClear').hidden = !this.value;
+  spRenderList();
+  if (this.value.trim()){
+    var first = $('#spList .sp-item');
+    if (first) spSelect(first.dataset.id);
+  }
 });
-$('#setConFont').addEventListener('change', function(){
-  settings.conFont = parseInt(this.value, 10);
-  saveSettings();
-  applyConFont();
-  toast('控制台字号已设为 ' + settings.conFont + 'px', 'ok');
+$('#spClear').addEventListener('click', function(){
+  $('#spSearch').value = ''; spQ = ''; $('#spClear').hidden = true;
+  spRenderList(); $('#spSearch').focus();
 });
-$('#setCheckUpdate').addEventListener('click', function(){
-  toast('当前已是最新版本 v2.4.1', 'ok');
+spHead.addEventListener('pointerdown', function(e){
+  if (e.target.closest('.sp-x')) return;
+  var r = spEl.getBoundingClientRect(), w = $('#appWindow').getBoundingClientRect();
+  spEl.style.transform = 'none';
+  spEl.style.left = (r.left - w.left) + 'px'; spEl.style.top = (r.top - w.top) + 'px';
+  spDrag = { dx: e.clientX - r.left, dy: e.clientY - r.top, w: w };
+  try { spHead.setPointerCapture(e.pointerId); } catch(_){}
 });
-$('#setReset').addEventListener('click', function(){
+spHead.addEventListener('pointermove', function(e){
+  if (!spDrag) return;
+  var L = Math.max(0, Math.min(e.clientX - spDrag.w.left - spDrag.dx, spDrag.w.width - spEl.offsetWidth));
+  var T = Math.max(0, Math.min(e.clientY - spDrag.w.top - spDrag.dy, spDrag.w.height - spEl.offsetHeight));
+  spEl.style.left = L + 'px'; spEl.style.top = T + 'px';
+});
+spHead.addEventListener('pointerup', function(e){ spDrag = null; try { spHead.releasePointerCapture(e.pointerId); } catch(_){} });
+
+/* 恢复默认：二次确认（防误点） */
+var spCf = $('#confirmReset');
+function spAskReset(){ spCf.hidden = false; requestAnimationFrame(function(){ spCf.classList.add('show'); }); }
+function spHideReset(){ spCf.classList.remove('show'); setTimeout(function(){ spCf.hidden = true; }, 180); }
+$('#spReset').addEventListener('click', spAskReset);
+$('#confirmNo').addEventListener('click', spHideReset);
+$('#confirmYes').addEventListener('click', function(){
   settings = Object.assign({}, DEFAULT_SETTINGS);
   saveSettings();
   applyTheme('dark');
   applyConFont();
-  /* 同步新设置到各功能区 */
-  lcLevelThreshold = LC_LEVELS.indexOf(settings.lcLevel);
+  lcLevelThreshold = Math.max(0, LC_LEVELS.indexOf(settings.lcLevel));
   $('#lcLvlCur').textContent = settings.lcLevel;
   lcAutoScroll = settings.lcAuto;
   $('#lcAuto').classList.toggle('on', lcAutoScroll);
+  $('#lcAuto').title = lcAutoScroll ? '自动滚动（点击关闭）' : '自动滚动（点击开启）';
+  updateKeyTip();                       /* 复位后同步按键提示文案 */
   if (typeof pollTimer === 'number'){ clearInterval(pollTimer); pollTimer = setInterval(pollTick, settings.pollMs); }
-  applySettingsUI();
+  spRenderList(); spRenderMain(spById(spSel));
+  spHideReset();
   toast('已恢复默认设置', 'ok');
 });
+spCf.addEventListener('click', function(e){ if (e.target === spCf) spHideReset(); });
+document.addEventListener('keydown', function(e){
+  if (e.key !== 'Escape') return;
+  if (!spCf.hidden){ spHideReset(); return; }   /* 确认浮层优先 */
+  if (!spEl.hidden) spClose();
+});
+spRenderList();
 applyConFont();
 
 /* ---------------- modals ---------------- */
