@@ -26,7 +26,7 @@
 | 60 | 配置与持久化（INI/XML 配置、SQLite） | SP-6001、SP-6002、SP-6003 |
 | 70 | 应用管理（设备应用列表、搜索筛选、APK 提取） | SP-7001 |
 | 80 | 底部面板（控制台、实时日志 Tab 的面板本体） | SP-8001 |
-| 90 | 其他/通用（不属于以上领域的新功能） | SP-9002、SP-9003、SP-9004、SP-9005、SP-9006 |
+| 90 | 其他/通用（不属于以上领域的新功能） | SP-9002、SP-9003、SP-9004、SP-9005、SP-9006、SP-9007、SP-9008 |
 
 > 新领域不套用上表时，取最大领域码 +10 追加，并同步登记本表。
 
@@ -59,3 +59,4 @@
 | SP-9005 | [SP-9005-AWT原生菜单中文乱码修复.md](SP-9005-AWT原生菜单中文乱码修复.md) | 其他/通用 | 已实施 | 2026-11-19 | 托盘右键菜单中文乱码：AWT 原生菜单走 JDK 1.1 PlatformFont 链，按 fontconfig 的 componentFonts 逐字选物理字体；JDK 内置配置只为 GBK/GB18030 等定义中文 sequence，UTF-8 缺失导致汉字落到 WingDings 被编成 0x47(字母 G)。实测换字体无效（雅黑同样落 WingDings），改为启动早期生成 fontconfig 补丁（追加 5 条 UTF-8 中文序列）并以 sun.awt.fontconfig 指向，仅 UTF-8 生效、失败静默降级。追加（2026-11-20）：菜单尺寸偏小——win.menu.font 只给 96dpi 基准字号且 AWT owner-draw 菜单不随 DPI 放大（单菜单项仅 22px，系统 SM_CYMENU=39px），改为按其 × screenResolution/96 还原字号，实测 22px → 42px |
 | SP-9006 | [SP-9006-剪贴板复制失败兜底.md](SP-9006-剪贴板复制失败兜底.md) | 其他/通用 | 已实施 | 2026-11-19 | 复制失败不再静默：各面板直调 ClipboardManager.setText 时，Windows 剪贴板被其他进程独占会抛 IllegalStateException（EDT 不崩但复制无果、界面还回显「已复制」）。新增 rememberSafeClipboard() 统一入口 + LocalCopyErrorReporter CompositionLocal，宿主在 Main.kt 注入 uiFail → 全局 Err Toast；常用命令面板改为仅在写入成功时回显。截图（AWT 位图）与文件传输（AWT 文本）两处已有 runCatching 兜底保持原状 |
 | SP-9007 | [SP-9007-日志落盘治理-easyadb-log移除与保留期清理.md](SP-9007-日志落盘治理-easyadb-log移除与保留期清理.md) | 其他/通用 | 已实施 | 2026-12-12 | 移除 slf4j 文件重定向 easyadb.log（AppLogger 双写冗余副本，slf4j 回归 stdout）；RollingFileHandler 新增 retentionDays=30 保留期清理：日期切换时按文件名日期删除 N 天前的 log_日期.log 及 .N 备份，<=0 关闭 |
+| SP-9008 | [SP-9008-侧栏折叠窄工具栏.md](SP-9008-侧栏折叠窄工具栏.md) | 其他/通用 | 待走查 | 2026-12-14 | 侧栏折叠从「0 宽消失 + 顶栏 logo 右侧展开按钮」改为「36dp 窄工具栏 rail」：rail 顶部 »» 展开 + ＋ 添加设备（修复折叠后无法新建连接），视觉对齐 H5 .con-tools 轨道语言；折叠/展开箭头统一双 chevron（KeyboardDoubleArrowLeft/Right，无 automirrored 变体）；SplitPane 折叠分支保留 36dp 左栏，DeviceListPanel 折叠态渲染 rail 且面板不离开组合（分组折叠态不丢）；H5 参照稿同步删除 .side-expand 浮动按钮 |

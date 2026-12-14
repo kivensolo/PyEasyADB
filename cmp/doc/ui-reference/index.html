@@ -128,12 +128,27 @@ svg{flex:none;display:block}
 /* ---------- layout ---------- */
 .layout{flex:1;display:flex;min-height:0;position:relative}
 .sidebar{
-  width:318px;flex:none;display:flex;flex-direction:column;min-height:0;
+  width:318px;flex:none;display:flex;flex-direction:column;min-height:0;position:relative;
   border-right:1px solid var(--line);background:#0d1422;
-  transition:width .3s cubic-bezier(.4,0,.2,1), opacity .2s;
+  transition:width .22s cubic-bezier(.4,0,.2,1);
   overflow:hidden;
 }
-.layout.collapsed .sidebar{width:0;opacity:0;border-right-color:transparent}
+/* 折叠态：收成 36px 窄工具栏（rail），保留侧栏边框与底色（对齐 .con-tools/.lc-tools 语言）。
+   展开态内容淡出、rail 淡入，与宽度过渡同步（CMP 端 220ms 宽度 + 180ms Crossfade 对齐） */
+.layout.collapsed .sidebar{width:36px}
+.side-head,.dev-list{transition:opacity .18s ease}
+.layout.collapsed .side-head,.layout.collapsed .dev-list{opacity:0;visibility:hidden}
+.side-rail{
+  position:absolute;left:0;top:0;bottom:0;width:36px;display:flex;flex-direction:column;
+  align-items:center;gap:6px;padding:10px 0;opacity:0;visibility:hidden;
+  transition:opacity .18s ease,visibility .18s;
+}
+.layout.collapsed .side-rail{opacity:1;visibility:visible}
+.side-rail button{
+  width:28px;height:28px;border-radius:8px;display:grid;place-items:center;
+  background:#16223a;border:1px solid var(--line);color:var(--tx-2);transition:.14s;
+}
+.side-rail button:hover{color:#fff;border-color:#35507e;background:#1f2f4e}
 .side-head{display:flex;align-items:center;gap:8px;padding:16px 16px 12px}
 .side-title{font-size:15px;font-weight:700;letter-spacing:.5px;margin-right:auto}
 .pill-btn{
@@ -202,11 +217,6 @@ svg{flex:none;display:block}
 }
 .dev-group-body.closed{max-height:0;opacity:0;margin-top:-6px}
 @keyframes blink{50%{opacity:.25}}
-.side-expand{
-  position:absolute;left:8px;top:14px;z-index:40;width:30px;height:30px;border-radius:9px;
-  background:#182642;border:1px solid #2b3d61;color:var(--tx-2);display:grid;place-items:center;
-}
-.side-expand:hover{color:#fff;background:#22335a}
 
 /* ---------- tabs ---------- */
 .main{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
@@ -1376,8 +1386,8 @@ html[data-theme="light"] .titlebar{background:linear-gradient(180deg,#ffffff,#f1
 html[data-theme="light"] .wc:hover{background:#e6edf7;color:var(--tx)}
 html[data-theme="light"] .wc-close:hover{background:#dc2626;color:#fff}
 html[data-theme="light"] .sidebar{background:#f2f5fa}
-html[data-theme="light"] .side-expand{background:#e9eff9;border-color:#cdd9ec}
-html[data-theme="light"] .side-expand:hover{background:#dbe6f6}
+html[data-theme="light"] .side-rail button{background:#eaeff8;border-color:#d9e3f2}
+html[data-theme="light"] .side-rail button:hover{background:#dbe6f6;color:var(--tx);border-color:#c3d2e8}
 html[data-theme="light"] .icon-sq{background:#eaeff8}
 html[data-theme="light"] .icon-sq:hover{background:#dbe6f6;color:var(--tx)}
 html[data-theme="light"] .pill-btn{background:#e9eff9;border-color:#ccd8ea}
@@ -1613,11 +1623,16 @@ html[data-theme="light"] .mf-ops button.mf-close:hover{background:#dc2626;color:
           </button>
         </div>
         <div class="dev-list" id="devList"></div>
+        <!-- 折叠态窄工具栏（rail）：展开 + 添加设备 -->
+        <div class="side-rail" id="sideRail">
+          <button id="btnExpand" title="展开侧栏">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m13 17 5-5-5-5"/><path d="m6 17 5-5-5-5"/></svg>
+          </button>
+          <button id="btnAddRail" title="添加设备">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
       </aside>
-
-      <button class="side-expand" id="btnExpand" hidden title="展开侧栏">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m13 17 5-5-5-5"/><path d="m6 17 5-5-5-5"/></svg>
-      </button>
 
       <!-- 主区域 -->
       <main class="main">
@@ -2748,14 +2763,15 @@ function renderCurDev(){
     '当前设备 <b>' + esc(d.name) + '</b> · ' + esc(devAddr(d));
 }
 
-/* sidebar collapse */
+/* sidebar collapse：折叠态收成 36px rail（CSS 类切换，rail 显隐由 .layout.collapsed 控制） */
 $('#btnCollapse').addEventListener('click', function(){
   $('#layout').classList.add('collapsed');
-  $('#btnExpand').hidden = false;
 });
 $('#btnExpand').addEventListener('click', function(){
   $('#layout').classList.remove('collapsed');
-  $('#btnExpand').hidden = true;
+});
+$('#btnAddRail').addEventListener('click', function(){
+  $('#btnAddSide').click();
 });
 
 /* ---------------- connection bar ---------------- */

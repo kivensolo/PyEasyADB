@@ -24,7 +24,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.CircleShape
@@ -35,7 +37,8 @@ import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardDoubleArrowLeft
+import androidx.compose.material.icons.filled.KeyboardDoubleArrowRight
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -116,7 +119,8 @@ data class DeviceListCallbacks(
  * ```
  *
  * 列表由 DevicesWatcher 轮询自动更新，无手动刷新入口；
- * 折叠由宿主持有状态（折叠后头栏出现展开按钮）。
+ * 侧栏折叠由宿主持有状态（SP-9008：折叠后收成 36dp 窄工具栏 rail，
+ * 由本面板渲染「»»展开 + ＋添加」两个图标，宿主状态经 [collapsed]/[onExpand] 传入）。
  */
 @Composable
 fun DeviceListPanel(
@@ -125,11 +129,53 @@ fun DeviceListPanel(
     selectedDeviceIp: String?,
     callbacks: DeviceListCallbacks,
     onCollapse: () -> Unit,
+    /** 侧栏是否处于折叠态（true 时仅渲染 36dp 窄工具栏 rail，SP-9008） */
+    collapsed: Boolean = false,
+    /** rail 上「»»」展开按钮回调（宿主把 sidebarCollapsed 置 false） */
+    onExpand: () -> Unit = {},
     deviceVersions: Map<String, String> = emptyMap(),
     /** 正在 adb connect 的设备 IP 集合（宿主持有，连接中黄点闪烁，H5 .dev-state.busy） */
     connectingIps: Set<String> = emptySet(),
     /** 分组界值天数 N（SP-1002：距上次使用 < N 天归「最近使用」；由宿主从 AppSettings 注入） */
     groupDays: Int = 10,
+    modifier: Modifier = Modifier
+) {
+    // 折叠态与展开态交叉淡入淡出（宽度过渡由 SplitPane 承担）；两态都保留在组合中，
+    // 分组折叠态（rememberSaveable）不因侧栏折叠丢失
+    Crossfade(targetState = collapsed, animationSpec = tween(180), label = "sidebarCollapse") { isCollapsed ->
+        if (isCollapsed) {
+            CollapsedDeviceRail(
+                onExpand = onExpand,
+                onAdd = callbacks.onAddDevice,
+                modifier = modifier
+            )
+        } else {
+            DeviceListContent(
+                dbDevices = dbDevices,
+                onlineDevices = onlineDevices,
+                selectedDeviceIp = selectedDeviceIp,
+                callbacks = callbacks,
+                onCollapse = onCollapse,
+                deviceVersions = deviceVersions,
+                connectingIps = connectingIps,
+                groupDays = groupDays,
+                modifier = modifier
+            )
+        }
+    }
+}
+
+/** 展开态完整设备列表（原 DeviceListPanel 主体，抽出以便折叠态走 Crossfade）。 */
+@Composable
+private fun DeviceListContent(
+    dbDevices: List<DeviceRecord>,
+    onlineDevices: List<DeviceInfo>,
+    selectedDeviceIp: String?,
+    callbacks: DeviceListCallbacks,
+    onCollapse: () -> Unit,
+    deviceVersions: Map<String, String>,
+    connectingIps: Set<String>,
+    groupDays: Int,
     modifier: Modifier = Modifier
 ) {
     // 六 Tab 切换会销毁本面板——折叠态用 rememberSaveable 保会话内（重启默认全展开）
@@ -172,7 +218,7 @@ fun DeviceListPanel(
             Spacer(Modifier.width(2.dp))
             HeaderIconButton(desc = "折叠侧栏", onClick = onCollapse) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                    imageVector = Icons.Filled.KeyboardDoubleArrowLeft,
                     contentDescription = null,
                     tint = easyAdbColors.TextSecondary,
                     modifier = Modifier.size(15.dp)
@@ -324,7 +370,69 @@ private fun DeviceGroupHeader(title: String, count: Int, collapsed: Boolean, onT
     }
 }
 
-/** 头部小图标按钮（[«] 折叠）：26dp 圆角 chip + 悬浮淡底。 */
+/**
+ * 侧栏折叠态的窄工具栏（rail，SP-9008）：36dp 竖列，顶部「»»」展开 +
+ * 「＋」添加设备；视觉语言对齐 H5 .side-rail（继承 .con-tools 轨道样式：
+ * 28×28 圆角按钮 + 悬浮变色）。右侧 1dp 分隔线承担折叠态侧栏边框。
+ */
+@Composable
+private fun CollapsedDeviceRail(
+    onExpand: () -> Unit,
+    onAdd: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(modifier = modifier.fillMaxHeight()) {
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .weight(1f)
+                .background(easyAdbColors.SurfaceVariant)
+                .padding(vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            RailIconButton(desc = "展开侧栏", onClick = onExpand) {
+                Icon(
+                    imageVector = Icons.Filled.KeyboardDoubleArrowRight,
+                    contentDescription = null,
+                    tint = easyAdbColors.TextSecondary,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            RailIconButton(desc = "添加设备", onClick = onAdd) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = null,
+                    tint = easyAdbColors.TextSecondary,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .width(1.dp)
+                .background(easyAdbColors.Divider)
+        )
+    }
+}
+
+/** rail 内的 28dp 图标按钮（对齐 H5 .side-rail button：28×28 / 圆角 8 / 悬浮变色）。 */
+@Composable
+private fun RailIconButton(desc: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(easyAdbTokens.shapeMd)
+            .hoverBackground(shape = easyAdbTokens.shapeMd)
+            .clickable(interactionSource = null, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        content()
+    }
+}
+
+/** 头部小图标按钮（[««] 折叠）：26dp 圆角 chip + 悬浮淡底。 */
 @Composable
 private fun HeaderIconButton(desc: String, onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(

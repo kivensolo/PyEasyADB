@@ -55,7 +55,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import com.easyadb.ui.designsystem.AppIcons
 import com.easyadb.ui.designsystem.EasyAdbTileIcons
 import com.easyadb.ui.designsystem.TextInputFocusTracker
 import com.easyadb.ui.designsystem.easyAdbColors
@@ -89,10 +88,11 @@ import kotlin.math.roundToInt
 // ─────────────────────────────────────────────────────────
 
 /**
- * 顶部应用头栏（44dp，即应用唯一标题栏）：品牌标识 + [»]侧栏展开按钮（折叠时）
- * + 行尾设置齿轮、明暗主题切换与窗口控制按钮（最小化/最大化/关闭，对齐 HTML 参照稿
- * titlebar win-controls 的 .wc 样式）。窗口为 undecorated，头栏空白区承担拖拽移动
- * 与双击最大化；「新建设备连接」入口在设备列表区头部，当前设备 chip 在 ContentTabRow 右侧。
+ * 顶部应用头栏（44dp，即应用唯一标题栏）：品牌标识 + 行尾设置齿轮、明暗主题切换与
+ * 窗口控制按钮（最小化/最大化/关闭，对齐 HTML 参照稿 titlebar win-controls 的 .wc
+ * 样式）。窗口为 undecorated，头栏空白区承担拖拽移动与双击最大化；「新建设备连接」
+ * 入口在设备列表区头部（侧栏折叠时移到侧栏 rail，SP-9008），当前设备 chip 在
+ * ContentTabRow 右侧。
  *
  * 齿轮按钮展开精简后的菜单（当前仅「工具」主题三项）；主题按钮按 H5 行为：
  * 暗色显示太阳（点击切浅色）、浅色显示月亮（点击切暗色），SYSTEM 态按解析值；
@@ -100,8 +100,6 @@ import kotlin.math.roundToInt
  */
 @Composable
 private fun AppTopBar(
-    sidebarCollapsed: Boolean,
-    onExpandSidebar: () -> Unit,
     themeIsDark: Boolean,
     onToggleTheme: () -> Unit,
     menuConfigs: List<MenuConfig>,
@@ -156,26 +154,6 @@ private fun AppTopBar(
                     color = easyAdbColors.TextPrimary
                 )
                 Spacer(Modifier.width(easyAdbTokens.spaceLg))
-
-                // 侧栏折叠时显示 [»] 展开按钮
-                if (sidebarCollapsed) {
-                    Box(
-                        modifier = Modifier
-                            .size(26.dp)
-                            .clip(easyAdbTokens.shapeMd)
-                            .hoverBackground()
-                            .clickable(interactionSource = null, indication = null, onClick = onExpandSidebar),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.ArrowRight,
-                            contentDescription = "展开设备列表",
-                            tint = easyAdbColors.TextSecondary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(easyAdbTokens.spaceXs))
-                }
 
                 Spacer(Modifier.weight(1f))
 
@@ -548,8 +526,9 @@ private fun CurrentDeviceChip(
  * @param deviceVersions 设备 Android 版本缓存（ip→version，DevicePropFetcher 异步查询）
  * @param selectedDeviceIp 当前选中的设备 IP（高亮显示；Tab 行行尾只读 chip 同步展示）
  * @param deviceListCallbacks 设备列表的交互回调集合（单击/双击/右键菜单）
- * @param onCollapseDeviceList 左栏「«」折叠按钮回调（宿主只改 sidebarCollapsed 状态）
- * @param sidebarCollapsed 左栏是否折叠（折叠时 0 宽 + 头栏显示展开按钮）
+ * @param onCollapseDeviceList 左栏「««」折叠按钮回调（宿主只改 sidebarCollapsed 状态）
+ * @param sidebarCollapsed 左栏是否折叠（SP-9008：折叠时收成 36dp 窄工具栏 rail，
+ *        rail 上「»»」展开 +「＋」添加；顶栏不再承载展开按钮）
  * @param functionTemplates 功能模板列表（从 function_templates.xml 加载，item 含 tab 归属）
  * @param dbPackages 数据库中的已保存包名列表（供下拉选择）
  * @param onPackageAdd 用户新增包名时的回调（写入 package 表）
@@ -723,8 +702,6 @@ fun MainWindowScreen(
             }
     ) {
         AppTopBar(
-            sidebarCollapsed = sidebarCollapsed,
-            onExpandSidebar = onExpandDeviceList,
             themeIsDark = themeIsDark,
             onToggleTheme = onToggleTheme,
             menuConfigs = menuConfigs,
@@ -744,6 +721,8 @@ fun MainWindowScreen(
                     selectedDeviceIp = selectedDeviceIp,
                     callbacks = deviceListCallbacks,
                     onCollapse = onCollapseDeviceList,
+                    collapsed = sidebarCollapsed,
+                    onExpand = onExpandDeviceList,
                     deviceVersions = deviceVersions,
                     connectingIps = connectingIps,
                     groupDays = deviceGroupDays,
