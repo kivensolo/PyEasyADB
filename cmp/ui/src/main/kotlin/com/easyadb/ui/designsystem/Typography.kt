@@ -85,7 +85,7 @@ val EasyAdbTypography = Typography(
     h1 = TextStyle(
         fontFamily = defaultUiFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 26.sp  // 对话框标题（来自 AboutDialog）
+        fontSize = 26.sp  // 对话框标题
     ),
     h2 = TextStyle(
         fontFamily = defaultUiFontFamily,
@@ -130,6 +130,6 @@ val EasyAdbTypography = Typography(
     overline = TextStyle(
         fontFamily = defaultUiFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 8.sp   // 构建信息（来自 AboutDialog）
+        fontSize = 8.sp   // 构建信息
     )
 )

@@ -57,7 +57,6 @@ import com.easyadb.ui.designsystem.EasyAdbTheme
 import com.easyadb.ui.designsystem.easyAdbColors
 import com.easyadb.ui.designsystem.easyAdbMonospace
 import com.easyadb.ui.designsystem.hoverBackground
-import com.easyadb.ui.dialogs.AboutDialog
 import com.easyadb.ui.dialogs.AddPackageDialog
 import com.easyadb.ui.dialogs.ApkHelperDialog
 import com.easyadb.ui.dialogs.InstallApkDialog
@@ -611,12 +610,4 @@ private val entries = listOf(
             onSettingsPersist = { dir, prefix -> log("LogCaptureDialog.persist(dir=$dir, prefix=$prefix)") }
         )
     },
-    DialogEntry(
-        id = "about",
-        group = "其他",
-        component = "AboutDialog",
-        state = "版本信息 + GitHub 链接（点击真开浏览器）"
-    ) { _, onDismiss, _ ->
-        AboutDialog(onDismiss = onDismiss)
-    }
 )

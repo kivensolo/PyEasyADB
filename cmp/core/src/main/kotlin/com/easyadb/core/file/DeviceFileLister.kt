@@ -52,6 +52,12 @@ object DeviceFileLister {
      * 命令执行成功但无有效行时（典型：`ls: xxx: Permission denied` 走 stderr
      * 混入输出、解析得 0 行），从输出提取首条非 total 行作为失败原因。
      *
+     * 成败判定按「**有条目即成功**」：目录混有无权列举条目时（Android 根目录的
+     * `//boot`、`//init` 普遍如此）`ls` 退出码非 0、[ExecUtils] 判 success=false，
+     * 但 stdout 条目依然有效——列目录是只读操作，不得整目录误报失败
+     * （2026-12-14 实测：根目录曾整包报错、错误行显示「total 164」首行、树全空）。
+     * 仅「无条目且命令失败」（离线/超时/路径不存在）才走失败分支。
+     *
      * 路径**强制带尾斜杠**（`ls -la '<dir>/'`）：多数设备 `/sdcard` 是符号链接
      * （→ /storage/self/primary），无尾斜杠时 ls 只返回链接自身一行，不列内容
      * （实机 emulator-5554 踩坑归档）。
@@ -60,12 +66,14 @@ object DeviceFileLister {
         val target = dirPath.trimEnd('/') + "/"
         val cmd = "adb -s $deviceIp shell \"ls -la '${target.replace("'", "")}'\""
         val result = ExecUtils.execCmd(cmd, timeoutMs = LIST_TIMEOUT_MS, shell = true)
+        val entries = parseLsOutput(result.output, dirPath)
+        if (entries.isNotEmpty()) {
+            return@withContext DirListResult(entries, null)
+        }
         if (!result.success) {
             return@withContext DirListResult(error = result.output.take(200).ifBlank { "命令执行失败（超时或 adb 异常）" })
         }
-        val entries = parseLsOutput(result.output, dirPath)
-        val error = if (entries.isEmpty()) firstErrorLine(result.output, dirPath) else null
-        DirListResult(entries, error)
+        DirListResult(entries, firstErrorLine(result.output, dirPath))
     }
 
     /**
