@@ -49,6 +49,7 @@ import com.easyadb.core.config.FunctionTemplate
 import com.easyadb.core.config.MenuAction
 import com.easyadb.core.config.MenuConfig
 import com.easyadb.core.database.DeviceRecord
+import com.easyadb.core.device.DeviceType
 import com.easyadb.core.device.DeviceInfo
 import com.easyadb.core.file.TransferCenter
 import androidx.compose.ui.input.key.KeyEventType
@@ -524,6 +525,7 @@ private fun CurrentDeviceChip(
  * @param dbDevices 数据库中的设备列表（含离线设备）
  * @param onlineDevices DevicesWatcher 实时推送的在线设备列表
  * @param deviceVersions 设备 Android 版本缓存（ip→version，DevicePropFetcher 异步查询）
+ * @param deviceTypes 设备类型缓存（ip→DeviceType，SP-1003 设备卡类型图标）
  * @param selectedDeviceIp 当前选中的设备 IP（高亮显示；Tab 行行尾只读 chip 同步展示）
  * @param deviceListCallbacks 设备列表的交互回调集合（单击/双击/右键菜单）
  * @param onCollapseDeviceList 左栏「««」折叠按钮回调（宿主只改 sidebarCollapsed 状态）
@@ -567,6 +569,8 @@ fun MainWindowScreen(
     dbDevices: List<DeviceRecord> = emptyList(),
     onlineDevices: List<DeviceInfo> = emptyList(),
     deviceVersions: Map<String, String> = emptyMap(),
+    /** 设备类型缓存（ip:port/ip → DeviceType，SP-1003 设备卡类型图标） */
+    deviceTypes: Map<String, DeviceType> = emptyMap(),
     /** 正在 adb connect 的设备 IP 集合（宿主持有；设备卡状态行显示「连接中」黄点闪烁） */
     connectingIps: Set<String> = emptySet(),
     /** 设备列表分组界值天数 N（SP-1002，取自 AppSettings.deviceGroupDays） */
@@ -724,6 +728,7 @@ fun MainWindowScreen(
                     collapsed = sidebarCollapsed,
                     onExpand = onExpandDeviceList,
                     deviceVersions = deviceVersions,
+                    deviceTypes = deviceTypes,
                     connectingIps = connectingIps,
                     groupDays = deviceGroupDays,
                     modifier = m

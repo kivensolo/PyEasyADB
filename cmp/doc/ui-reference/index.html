@@ -163,7 +163,7 @@ svg{flex:none;display:block}
   position:relative;text-align:left;width:100%;
   background:linear-gradient(180deg,#131e31,#101a2b);
   border:1.5px solid rgba(148,163,184,.1);border-radius:14px;
-  padding:16px;display:flex;gap:13px;align-items:flex-start;
+  padding:16px;display:flex;gap:10px;align-items:flex-start;
   transition:.18s;animation:rise .45s both;
 }
 .dev-card:hover{border-color:rgba(148,163,184,.24);transform:translateY(-1px)}
@@ -176,11 +176,10 @@ svg{flex:none;display:block}
   content:"";position:absolute;left:-1.5px;top:14px;bottom:14px;width:3px;border-radius:3px;
   background:linear-gradient(180deg,#60a5fa,#2563eb);
 }
-.dev-ico{
-  width:44px;height:44px;border-radius:11px;display:grid;place-items:center;flex:none;
-  background:#1a2842;color:#9db4dd;border:1px solid #26375a;
-}
-.dev-info{display:flex;flex-direction:column;min-width:0}
+.dev-info{display:flex;flex-direction:column;min-width:0;flex:1}
+/* 设备类型线稿跟随状态行尾部：● 在线 · [图标]，仅作辅助标识，不占信息列宽度 */
+.dev-foot{display:inline-flex;align-items:center;gap:9px}
+.dev-type{display:inline-flex;align-items:center;color:var(--tx-3)}
 .dev-ip{
   display:block;font-family:var(--mono);font-size:13.5px;font-weight:700;
   color:#7db4fa;letter-spacing:.2px;margin-bottom:3px;
@@ -1398,7 +1397,7 @@ html[data-theme="light"] .dev-card.sel{
   background:linear-gradient(180deg,#eff5ff,#e9f1fe);
   box-shadow:0 0 0 1px rgba(47,107,255,.35), 0 8px 22px rgba(37,99,235,.14);
 }
-html[data-theme="light"] .dev-ico{background:#edf2fa;color:#5a7699;border-color:#d9e3f2}
+html[data-theme="light"] .dev-type{color:#93a1b5}
 html[data-theme="light"] .dev-ip{color:#1d4ed8}
 html[data-theme="light"] .dev-group-head:hover{background:rgba(15,23,42,.05)}
 html[data-theme="light"] .dev-group-count{background:rgba(15,23,42,.07);color:#5a7699}
@@ -2564,15 +2563,34 @@ var state = {
 /* count = 连接次数；last = 距上次使用天数（GRP_SPLIT_DAYS 界值内归「最近使用」组） */
 var GRP_SPLIT_DAYS = 10;   /* 分组界值：先固定 10 天，后续设置页可配 */
 var devices = [
-  { name:'客厅电视',   ip:'192.168.1.100', port:5555, os:'Android 11', model:'Xiaomi_14', code:'houji',    online:true,  count:128, last:0 },
-  { name:'卧室盒子',   ip:'192.168.1.105', port:5555, os:'Android 9',  model:'MiBox_4',   code:'longjing', online:true,  count:54,  last:1 },
-  { name:'会议室大屏', ip:'192.168.1.110', port:5555, os:'Android 12', model:'MAXHUB_V6', code:'tiewu',    online:false, count:12,  last:3 },
-  { name:'测试机A',    ip:'192.168.1.120', port:5555, os:'Android 10', model:'HW_BTV',    code:'chunming', online:false, count:86,  last:15 },
-  { name:'测试机B',    ip:'192.168.1.121', port:5555, os:'Android 8',  model:'HW_BTV2',   code:'xiazhi',   online:false, count:23,  last:42 },
-  { name:'旧款盒子',   ip:'192.168.1.130', port:5555, os:'Android 7',  model:'MiBox_3',   code:'bailu',    online:false, count:5,   last:96 }
+  { name:'客厅电视',   ip:'192.168.1.100', port:5555, os:'Android 11', model:'Xiaomi_14', code:'houji',    type:'tv',    online:true,  count:128, last:0 },
+  { name:'卧室盒子',   ip:'192.168.1.105', port:5555, os:'Android 9',  model:'MiBox_4',   code:'longjing', type:'tv',    online:true,  count:54,  last:1 },
+  { name:'会议室大屏', ip:'192.168.1.110', port:5555, os:'Android 12', model:'MAXHUB_V6', code:'tiewu',    type:'tv',    online:false, count:12,  last:3 },
+  { name:'测试机A',    ip:'192.168.1.120', port:5555, os:'Android 10', model:'HW_BTV',    code:'chunming', type:'phone', online:false, count:86,  last:15 },
+  { name:'测试机B',    ip:'192.168.1.121', port:5555, os:'Android 8',  model:'HW_BTV2',   code:'xiazhi',   type:'phone', online:false, count:23,  last:42 },
+  { name:'旧款盒子',   ip:'192.168.1.130', port:5555, os:'Android 7',  model:'MiBox_3',   code:'bailu',    type:'tv',    online:false, count:5,   last:96 },
+  { name:'演示平板',   ip:'192.168.1.140', port:5555, os:'Android 13', model:'Pad_6',     code:'pipa',     type:'pad',   online:false, count:9,   last:6 }
 ];
 
 function selDev(){ return devices.find(function(d){ return d.ip === state.selectedIp; }) || devices[0]; }
+
+/* 设备类型线稿（16px，与 CMP EasyAdbTileIcons 同构）：tv 屏幕+底座 / phone 竖机 / pad 横板
+   phone 视觉面积天生偏小（竖长形），rect 加宽到 13 单位以平衡三种图标的观感大小 */
+function devIcoSvg(d){
+  var head = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
+  var body;
+  if (d.type === 'phone'){
+    body = '<rect x="5.5" y="1.5" width="13" height="21" rx="2.8"/><path d="M9.5 19h5"/>';
+  } else if (d.type === 'pad'){
+    body = '<rect x="1.5" y="4" width="21" height="16" rx="2.6"/><path d="M9.5 17h5"/>';
+  } else if (d.type === 'tv'){
+    body = '<rect x="1.5" y="4" width="21" height="14" rx="2.2"/><path d="M6.5 21h11"/>';
+  } else {
+    /* 未知类型回退显示器（历史通用图标） */
+    body = '<rect x="1.5" y="4" width="21" height="14" rx="2.2"/><path d="M7.5 21h9"/><path d="M12 18V21"/>';
+  }
+  return head + body + '</svg>';
+}
 function devAddr(d){ return d.ip + ':' + d.port; }
 function ts(){
   var d = new Date();
@@ -2718,9 +2736,9 @@ function renderDevices(){
       el.className = 'dev-card' + (state.selectedIp === d.ip ? ' sel' : '');
       el.style.animationDelay = (i * 0.06) + 's';
       el.innerHTML =
-        '<span class="dev-ico"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 17.5V21"/></svg></span>' +
         '<span class="dev-info"><span class="dev-ip">' + esc(devAddr(d)) + '</span>' +
-        '<span class="dev-sub">' + esc(d.name) + ' · ' + esc(d.os) + '</span>' + st + '</span>';
+        '<span class="dev-sub">' + esc(d.name) + ' · ' + esc(d.os) + '</span>' +
+        '<span class="dev-foot">' + st + '<span class="dev-type">' + devIcoSvg(d) + '</span></span></span>';
       el.addEventListener('click', function(){
         if (state.selectedIp === d.ip) return;
         /* 选中即自动展开所在分组（折叠中点击设备不吞操作） */
@@ -5175,7 +5193,7 @@ $('#mConnectBtn').addEventListener('click', function(){
   if (!name || !ip){ toast('请填写设备名称和 IP 地址', 'err'); return; }
   if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)){ toast('IP 地址格式不正确', 'err'); return; }
   closeModal();
-  var nd = { name:name, ip:ip, port:parseInt(port,10), os:'版本未知', model:codeOf(name), code:'dev' + (devices.length + 1), online:false, busy:true,
+  var nd = { name:name, ip:ip, port:parseInt(port,10), os:'版本未知', model:'未知型号', code:'dev' + (devices.length + 1), type:typeOf(name), online:false, busy:true,
              count:1, last:0 };  /* 新连接：count=1、last=0 → 归「最近使用」组且排最前 */
   devices.push(nd);
   renderDevices();
@@ -5191,10 +5209,11 @@ $('#mConnectBtn').addEventListener('click', function(){
     toast('<b>' + esc(name) + '</b> 已上线', 'ok');
   }, 1800);
 });
-function codeOf(name){
-  var map = { '投屏器':'touping', '盒子':'box', '电视':'tv', '平板':'pad', '手机':'phone' };
-  for (var k in map){ if (name.indexOf(k) >= 0) return map[k]; }
-  return 'device';
+/* 按设备名称猜类型（演示用；CMP 端由 getprop ro.build.characteristics 判定） */
+function typeOf(name){
+  if (/平板|pad/i.test(name)) return 'pad';
+  if (/电视|盒子|大屏|投屏|tv|box/i.test(name)) return 'tv';
+  return 'phone';
 }
 
 /* ---------------- window controls ---------------- */

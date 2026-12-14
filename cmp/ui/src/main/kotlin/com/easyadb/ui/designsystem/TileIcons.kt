@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
+import com.easyadb.core.device.DeviceType
 
 /**
  * Copyright (c) 2026, 北京视达科科技有限责任公司 All rights reserved.
@@ -241,6 +242,39 @@ object EasyAdbTileIcons {
         )
     }
 
+    /** 设备类型·TV：宽屏圆角矩形 + 底座横线（HTML devIcoSvg(d.type==='tv')，SP-1003） */
+    val DeviceTv: ImageVector by lazy {
+        iconOf(
+            name = "EasyAdbDeviceTv",
+            stroke = listOf(
+                "M3.7 4H20.3A2.2 2.2 0 0 1 22.5 6.2V15.8A2.2 2.2 0 0 1 20.3 18H3.7A2.2 2.2 0 0 1 1.5 15.8V6.2A2.2 2.2 0 0 1 3.7 4Z",
+                "M6.5 21h11"
+            )
+        )
+    }
+
+    /** 设备类型·手机：竖长圆角矩形 + 底部听筒线（HTML devIcoSvg(d.type==='phone')，SP-1003） */
+    val DevicePhone: ImageVector by lazy {
+        iconOf(
+            name = "EasyAdbDevicePhone",
+            stroke = listOf(
+                "M8.3 1.5H15.7A2.8 2.8 0 0 1 18.5 4.3V19.7A2.8 2.8 0 0 1 15.7 22.5H8.3A2.8 2.8 0 0 1 5.5 19.7V4.3A2.8 2.8 0 0 1 8.3 1.5Z",
+                "M9.5 19h5"
+            )
+        )
+    }
+
+    /** 设备类型·平板：横长圆角矩形 + 底部 Home 短线（HTML devIcoSvg(d.type==='pad')，SP-1003） */
+    val DevicePad: ImageVector by lazy {
+        iconOf(
+            name = "EasyAdbDevicePad",
+            stroke = listOf(
+                "M4.1 4H19.9A2.6 2.6 0 0 1 22.5 6.6V17.4A2.6 2.6 0 0 1 19.9 20H4.1A2.6 2.6 0 0 1 1.5 17.4V6.6A2.6 2.6 0 0 1 4.1 4Z",
+                "M9.5 17h5"
+            )
+        )
+    }
+
     /** 终端：左尖括号 + 下横线（HTML .logo 内图标，标题栏品牌标识） */
     val Terminal: ImageVector by lazy {
         iconOf(
@@ -439,4 +473,15 @@ object EasyAdbTileIcons {
         }
         return builder.build()
     }
+}
+
+/**
+ * 设备类型 → 设备卡类型线稿图标（SP-1003）：TV/手机/平板三种，未知（null）回退
+ * 显示器图标（历史通用图标，与 H5 devIcoSvg 默认分支一致）。
+ */
+fun DeviceType?.deviceIcon(): ImageVector = when (this) {
+    DeviceType.TV -> EasyAdbTileIcons.DeviceTv
+    DeviceType.PHONE -> EasyAdbTileIcons.DevicePhone
+    DeviceType.PAD -> EasyAdbTileIcons.DevicePad
+    null -> EasyAdbTileIcons.Monitor
 }

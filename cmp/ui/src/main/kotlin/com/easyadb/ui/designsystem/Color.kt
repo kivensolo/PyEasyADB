@@ -44,12 +44,6 @@ data class EasyAdbColors(
     val DevCardSelTop: Color,
     /** 选中卡渐变底色（暗 #132036 / 浅 #e9f1fe） */
     val DevCardSelBottom: Color,
-    /** 卡内图标容器底（HTML .dev-ico：暗 #1a2842 / 浅 #edf2fa） */
-    val DevIcoBg: Color,
-    /** 图标容器描边（暗 #26375a / 浅 #d9e3f2） */
-    val DevIcoBorder: Color,
-    /** 图标颜色（暗 #9db4dd / 浅 #5a7699） */
-    val DevIcoIcon: Color,
     /** 设备 IP 主行文字（HTML .dev-ip：暗 #7db4fa / 浅 #1d4ed8） */
     val DevIpText: Color,
 
@@ -213,9 +207,6 @@ val LightEasyAdbColors = EasyAdbColors(
     DevCardBottom = Color(0xFFF7FAFE),    // .dev-card 渐变底（浅）
     DevCardSelTop = Color(0xFFEFF5FF),    // .dev-card.sel 渐变顶
     DevCardSelBottom = Color(0xFFE9F1FE), // .dev-card.sel 渐变底
-    DevIcoBg = Color(0xFFEDF2FA),         // .dev-ico（浅）
-    DevIcoBorder = Color(0xFFD9E3F2),     // .dev-ico 描边（浅）
-    DevIcoIcon = Color(0xFF5A7699),       // .dev-ico 图标色（浅）
     DevIpText = Color(0xFF1D4ED8),        // .dev-ip（浅）
     Hover = Color(0xFFE6EDF7),            // .wc:hover
     Selected = Color(0xFFE9F1FE),         // .dev-card.sel 渐变底（#eff5ff→#e9f1fe）
@@ -308,9 +299,6 @@ val DarkEasyAdbColors = EasyAdbColors(
     DevCardBottom = Color(0xFF101A2B),    // .dev-card 渐变底
     DevCardSelTop = Color(0xFF17253E),    // .dev-card.sel 渐变顶
     DevCardSelBottom = Color(0xFF132036), // .dev-card.sel 渐变底
-    DevIcoBg = Color(0xFF1A2842),         // .dev-ico
-    DevIcoBorder = Color(0xFF26375A),     // .dev-ico 描边
-    DevIcoIcon = Color(0xFF9DB4DD),       // .dev-ico 图标色
     DevIpText = Color(0xFF7DB4FA),        // .dev-ip
     Hover = Color(0xFF1A2740),            // .wc:hover / .frow:hover 同级
     Selected = Color(0xFF1B2A47),         // .dev-card.sel 渐变底（#17253e→#132036）

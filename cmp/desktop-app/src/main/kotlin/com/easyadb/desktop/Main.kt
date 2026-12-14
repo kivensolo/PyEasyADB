@@ -63,6 +63,7 @@ import com.easyadb.ui.functions.ParamShakeState
 import com.easyadb.ui.home.MainWindowScreen
 import com.easyadb.ui.home.components.WindowControls
 import com.easyadb.core.device.DevicePropFetcher
+import com.easyadb.core.device.DeviceType
 import com.easyadb.ui.devicelist.DeviceAliasEditDialog
 import com.easyadb.ui.devicelist.DeviceListCallbacks
 import com.easyadb.ui.console.createLogFlow
@@ -591,10 +592,12 @@ fun main() {
                 // ── 侧栏折叠/展开（P12 布局大改） ──
                 var sidebarCollapsed by remember { mutableStateOf(false) }
 
-                // ── 设备 Android 版本查询（P12）：上线设备异步 getprop，内存缓存不写 DB ──
+                // ── 设备 Android 版本与类型查询（P12 / SP-1003）：上线设备异步 getprop，内存缓存 + DB 回显 ──
                 val versionFetcher = remember { DevicePropFetcher() }
                 val deviceVersionsFlow = remember { MutableStateFlow<Map<String, String>>(emptyMap()) }
                 val deviceVersions by deviceVersionsFlow.collectAsState()
+                val deviceTypesFlow = remember { MutableStateFlow<Map<String, DeviceType>>(emptyMap()) }
+                val deviceTypes by deviceTypesFlow.collectAsState()
                 LaunchedEffect(onlineDevices) {
                     val missing = onlineDevices
                         .filter { it.state == com.easyadb.core.device.DeviceState.DEVICE }
@@ -602,19 +605,28 @@ fun main() {
                         .filter { it.isNotBlank() && it !in deviceVersionsFlow.value }
                     missing.forEach { ip ->
                         scope.launch {
-                            val version = versionFetcher.fetchDisplayInfo(ip)
-                            if (version != null) {
-                                deviceVersionsFlow.value = deviceVersionsFlow.value + (ip to version)
+                            val props = versionFetcher.fetchDeviceProps(ip)
+                            if (props != null) {
+                                deviceVersionsFlow.value = deviceVersionsFlow.value + (ip to props.displayInfo)
+                                deviceTypesFlow.value = deviceTypesFlow.value + (ip to props.type)
                                 // 持久化到 device 表（键为 record.ip 口径，无端口），重启后离线设备可回显；
                                 // 成功后原位同步 dbDevicesFlow（不整表 reload），卡片 DB 回退即时可见
                                 val dbIp = if ('.' in ip && ':' in ip) ip.substringBeforeLast(':') else ip
-                                val r = DbManager.updateDeviceInfo(dbIp, version)
+                                val r = DbManager.updateDeviceInfo(dbIp, props.displayInfo)
                                 if (r.success) {
                                     dbDevicesFlow.value = dbDevicesFlow.value.map {
-                                        if (it.ip == dbIp) it.copy(deviceInfo = version) else it
+                                        if (it.ip == dbIp) it.copy(deviceInfo = props.displayInfo) else it
                                     }
                                 } else {
                                     appLogger.warn { "device_info persist failed for $dbIp: ${r.error}" }
+                                }
+                                val tr = DbManager.updateDeviceType(dbIp, props.type.name)
+                                if (tr.success) {
+                                    dbDevicesFlow.value = dbDevicesFlow.value.map {
+                                        if (it.ip == dbIp) it.copy(deviceType = props.type.name) else it
+                                    }
+                                } else {
+                                    appLogger.warn { "device_type persist failed for $dbIp: ${tr.error}" }
                                 }
                             }
                         }
@@ -791,6 +803,7 @@ fun main() {
                     dbDevices = dbDevices,
                     onlineDevices = onlineDevices,
                     deviceVersions = deviceVersions,
+                    deviceTypes = deviceTypes,
                     connectingIps = connectingIps,
                     deviceGroupDays = appSettings.deviceGroupDays,
                     selectedDeviceIp = selectedDeviceIp,
@@ -1105,7 +1118,9 @@ fun main() {
                                         deviceInfo = existing?.deviceInfo.orEmpty(),
                                         active = 1,
                                         connectCount = (existing?.connectCount ?: 0) + 1,
-                                        lastUsedAt = System.currentTimeMillis()
+                                        lastUsedAt = System.currentTimeMillis(),
+                                        // 类型保留旧值（连接瞬间拿不到 getprop；上线后查询链路会回填）
+                                        deviceType = existing?.deviceType.orEmpty()
                                     )
                                     val insertResult = DbManager.insertDevice(deviceRecord)
                                     if (insertResult.success) {

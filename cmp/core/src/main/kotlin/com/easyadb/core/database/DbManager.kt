@@ -10,8 +10,8 @@ import java.sql.DriverManager
 /**
  * SQLite 数据库管理器。
  * 对应 Python 中的 DataBase.py（位于 src/）。
- * 表结构保持与 Python 一致（connect_count / last_used_at 为 CMP 版新增，旧库自动迁移补列）：
- *   device(ip VARCHAR(20) PK, port VARCHAR(10) DEFAULT 0, alias VARCHAR(50), device_info VARCHAR(50), active INTEGER DEFAULT 0, connect_count INTEGER DEFAULT 0, last_used_at INTEGER DEFAULT 0)
+ * 表结构保持与 Python 一致（connect_count / last_used_at / device_type 为 CMP 版新增，旧库自动迁移补列）：
+ *   device(ip VARCHAR(20) PK, port VARCHAR(10) DEFAULT 0, alias VARCHAR(50), device_info VARCHAR(50), active INTEGER DEFAULT 0, connect_count INTEGER DEFAULT 0, last_used_at INTEGER DEFAULT 0, device_type VARCHAR(10) DEFAULT '')
  *   package(name VARCHAR(50) PK)
  */
 object DbManager {
@@ -27,7 +27,8 @@ object DbManager {
             device_info VARCHAR(50),
             active INTEGER DEFAULT 0,
             connect_count INTEGER DEFAULT 0,
-            last_used_at INTEGER DEFAULT 0
+            last_used_at INTEGER DEFAULT 0,
+            device_type VARCHAR(10) DEFAULT ''
         )
     """.trimIndent()
 
@@ -69,6 +70,13 @@ object DbManager {
                 }
                 logger.info { "device table migrated: last_used_at column added" }
             }
+            // 旧库迁移：device_type（设备卡类型图标，SP-1003 新增）缺列则补
+            if ("device_type" !in existingColumns) {
+                conn.createStatement().use { stmt ->
+                    stmt.execute("ALTER TABLE device ADD COLUMN device_type VARCHAR(10) DEFAULT ''")
+                }
+                logger.info { "device table migrated: device_type column added" }
+            }
 
             logger.info { "Database initialized at $dbPath" }
             DbResult(success = true, data = Unit)
@@ -85,7 +93,7 @@ object DbManager {
 
     suspend fun insertDevice(device: DeviceRecord): DbResult<Unit> = withContext(Dispatchers.IO) {
         try {
-            val sql = "INSERT OR REPLACE INTO device (ip, port, alias, device_info, active, connect_count, last_used_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+            val sql = "INSERT OR REPLACE INTO device (ip, port, alias, device_info, active, connect_count, last_used_at, device_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
             getConnection().prepareStatement(sql).use { stmt ->
                 stmt.setString(1, device.ip)
                 stmt.setString(2, device.port)
@@ -94,6 +102,7 @@ object DbManager {
                 stmt.setInt(5, device.active)
                 stmt.setInt(6, device.connectCount)
                 stmt.setLong(7, device.lastUsedAt)
+                stmt.setString(8, device.deviceType)
                 stmt.executeUpdate()
             }
             DbResult(success = true)
@@ -122,9 +131,28 @@ object DbManager {
         }
     }
 
+    /**
+     * 更新设备类型（SP-1003，DeviceType.name：TV / PHONE / PAD）。
+     * 与 updateDeviceInfo 同口径：宿主持有内存缓存，DB 仅作离线/重启回显持久化。
+     */
+    suspend fun updateDeviceType(ip: String, type: String): DbResult<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val sql = "UPDATE device SET device_type = ? WHERE ip = ?"
+            getConnection().prepareStatement(sql).use { stmt ->
+                stmt.setString(1, type)
+                stmt.setString(2, ip)
+                stmt.executeUpdate()
+            }
+            DbResult(success = true)
+        } catch (e: Exception) {
+            logger.error { "Update device_type failed for $ip: ${e.message}" }
+            DbResult(success = false, error = e.message)
+        }
+    }
+
     suspend fun getAllDevices(): DbResult<List<DeviceRecord>> = withContext(Dispatchers.IO) {
         try {
-            val sql = "SELECT ip, port, alias, device_info, active, connect_count, last_used_at FROM device"
+            val sql = "SELECT ip, port, alias, device_info, active, connect_count, last_used_at, device_type FROM device"
             val stmt = getConnection().createStatement()
             val rs = stmt.executeQuery(sql)
             val devices = mutableListOf<DeviceRecord>()
@@ -137,7 +165,8 @@ object DbManager {
                         deviceInfo = rs.getString("device_info") ?: "",
                         active = rs.getInt("active"),
                         connectCount = rs.getInt("connect_count"),
-                        lastUsedAt = rs.getLong("last_used_at")
+                        lastUsedAt = rs.getLong("last_used_at"),
+                        deviceType = rs.getString("device_type") ?: ""
                     )
                 )
             }
@@ -152,7 +181,7 @@ object DbManager {
 
     suspend fun getDevice(ip: String): DbResult<DeviceRecord?> = withContext(Dispatchers.IO) {
         try {
-            val sql = "SELECT ip, port, alias, device_info, active, connect_count, last_used_at FROM device WHERE ip = ?"
+            val sql = "SELECT ip, port, alias, device_info, active, connect_count, last_used_at, device_type FROM device WHERE ip = ?"
             getConnection().prepareStatement(sql).use { stmt ->
                 stmt.setString(1, ip)
                 val rs = stmt.executeQuery()
@@ -164,7 +193,8 @@ object DbManager {
                         deviceInfo = rs.getString("device_info") ?: "",
                         active = rs.getInt("active"),
                         connectCount = rs.getInt("connect_count"),
-                        lastUsedAt = rs.getLong("last_used_at")
+                        lastUsedAt = rs.getLong("last_used_at"),
+                        deviceType = rs.getString("device_type") ?: ""
                     )
                 } else null
                 rs.close()

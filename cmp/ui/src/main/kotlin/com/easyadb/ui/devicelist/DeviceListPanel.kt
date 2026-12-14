@@ -78,11 +78,13 @@ import androidx.compose.ui.unit.sp
 import com.easyadb.core.database.DeviceRecord
 import com.easyadb.core.device.DeviceInfo
 import com.easyadb.core.device.DeviceState
+import com.easyadb.core.device.DeviceType
 import com.easyadb.ui.designsystem.AppIcons
 import com.easyadb.ui.designsystem.EasyAdbTileIcons
 import com.easyadb.ui.designsystem.EmptyState
 import com.easyadb.ui.designsystem.easyAdbColors
 import com.easyadb.ui.designsystem.easyAdbMonospace
+import com.easyadb.ui.designsystem.deviceIcon
 import com.easyadb.ui.designsystem.easyAdbTokens
 import com.easyadb.ui.designsystem.hoverBackground
 import kotlin.math.roundToInt
@@ -134,6 +136,8 @@ fun DeviceListPanel(
     /** rail 上「»»」展开按钮回调（宿主把 sidebarCollapsed 置 false） */
     onExpand: () -> Unit = {},
     deviceVersions: Map<String, String> = emptyMap(),
+    /** 设备类型缓存（ip:port/ip → DeviceType，DevicePropFetcher 异步查询；SP-1003 类型图标） */
+    deviceTypes: Map<String, DeviceType> = emptyMap(),
     /** 正在 adb connect 的设备 IP 集合（宿主持有，连接中黄点闪烁，H5 .dev-state.busy） */
     connectingIps: Set<String> = emptySet(),
     /** 分组界值天数 N（SP-1002：距上次使用 < N 天归「最近使用」；由宿主从 AppSettings 注入） */
@@ -157,6 +161,7 @@ fun DeviceListPanel(
                 callbacks = callbacks,
                 onCollapse = onCollapse,
                 deviceVersions = deviceVersions,
+                deviceTypes = deviceTypes,
                 connectingIps = connectingIps,
                 groupDays = groupDays,
                 modifier = modifier
@@ -174,6 +179,7 @@ private fun DeviceListContent(
     callbacks: DeviceListCallbacks,
     onCollapse: () -> Unit,
     deviceVersions: Map<String, String>,
+    deviceTypes: Map<String, DeviceType>,
     connectingIps: Set<String>,
     groupDays: Int,
     modifier: Modifier = Modifier
@@ -266,6 +272,11 @@ private fun DeviceListContent(
                                     // 须含 "API" 字样——滤掉 Python 遗留库的占位值（如 '10086'）
                                     androidVersion = deviceVersions[card.fullAddress]
                                         ?: card.record.deviceInfo.takeIf { it.isNotBlank() && "API" in it },
+                                    // 类型解析与版本同口径：内存缓存（ip:port/ip）优先，DB 持久值兜底；
+                                    // 空 = 未知 → 显示器回退图标
+                                    deviceType = deviceTypes[card.fullAddress]
+                                        ?: deviceTypes[card.record.ip]
+                                        ?: DeviceType.fromName(card.record.deviceType),
                                     isConnecting = card.record.ip in connectingIps,
                                     isSelected = selectedDeviceIp == card.record.ip,
                                     onClick = { callbacks.onDeviceClick(card.record) },
@@ -448,15 +459,17 @@ private fun HeaderIconButton(desc: String, onClick: () -> Unit, content: @Compos
 }
 
 /**
- * 单个设备卡片（对齐 HTML .dev-card）：渐变卡体 + 44dp 图标容器（.dev-ico）+
- * IP 主行（.dev-ip，mono 蓝）+ 别名/版本副行（.dev-sub）+ 状态点行（.dev-state，
- * 绿=已连接 黄=离线 红=未连接）。选中 = 品牌描边 + 渐变底 + 左缘渐变竖条
- * （.sel::before）；支持双击连接与右键菜单（备注设置/断开连接/删除设备）。
+ * 单个设备卡片（对齐 HTML .dev-card）：渐变卡体 + IP 主行（.dev-ip，mono 蓝）+
+ * 别名/版本副行（.dev-sub）+ 状态行（.dev-state，绿=已连接 黄=离线 红=未连接）+
+ * 类型线稿图标（.dev-type，16dp 跟随状态行尾部弱化染色，SP-1003；
+ * 未知类型回退显示器）。选中 = 品牌描边 + 渐变底 + 左缘渐变竖条（.sel::before）；
+ * 支持双击连接与右键菜单（备注设置/断开连接/删除设备）。
  */
 @Composable
 private fun DeviceCard(
     card: DeviceCardData,
     androidVersion: String?,
+    deviceType: DeviceType?,
     isConnecting: Boolean,
     isSelected: Boolean,
     onClick: () -> Unit,
@@ -564,26 +577,8 @@ private fun DeviceCard(
                 .padding(16.dp),
             verticalAlignment = Alignment.Top
         ) {
-            // 图标容器（HTML .dev-ico：44dp 圆角容器 + 显示器线稿）
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(easyAdbColors.DevIcoBg)
-                    .border(easyAdbTokens.strokeWidth, easyAdbColors.DevIcoBorder, RoundedCornerShape(11.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = EasyAdbTileIcons.Monitor,
-                    contentDescription = null,
-                    tint = easyAdbColors.DevIcoIcon,
-                    modifier = Modifier.size(23.dp)
-                )
-            }
-            Spacer(Modifier.width(13.dp))
-
-            // 地址主行 + 别名/版本副行 + 状态行（HTML .dev-info）
-            Column(modifier = Modifier.weight(1f)) {
+            // 地址主行 + 别名/版本副行 + 状态行（HTML .dev-info；SP-1003 起无左侧图标容器）
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = card.fullAddress,
                     fontFamily = easyAdbMonospace,
@@ -624,6 +619,7 @@ private fun DeviceCard(
                             fontWeight = FontWeight.SemiBold,
                             color = easyAdbColors.StatusOffline
                         )
+                        DeviceTypeBadge(deviceType)
                     }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -640,6 +636,7 @@ private fun DeviceCard(
                             fontWeight = FontWeight.SemiBold,
                             color = card.stateColor(easyAdbColors)
                         )
+                        DeviceTypeBadge(deviceType)
                     }
                 }
             }
@@ -756,6 +753,26 @@ private fun DeviceContextMenuRow(
  * 连接中状态点（对齐 H5 .dev-state.busy i：黄色圆点 blink 1s 无限闪烁，
  * @keyframes blink{50%{opacity:.25}}；H5 该态无 ping 光环故不复刻）。
  */
+/**
+ * 设备类型线稿徽标（HTML .dev-type）：16dp 图标跟在状态文字后 9dp，
+ * 弱化染色（--tx-3）；null = 未知类型不渲染（DB 空值仅离线旧库出现，避免闪烁）。
+ */
+@Composable
+private fun DeviceTypeBadge(deviceType: DeviceType?) {
+    if (deviceType == null) return
+    Spacer(Modifier.width(9.dp))
+    Icon(
+        imageVector = deviceType.deviceIcon(),
+        contentDescription = when (deviceType) {
+            DeviceType.TV -> "TV 设备"
+            DeviceType.PHONE -> "手机设备"
+            DeviceType.PAD -> "平板设备"
+        },
+        tint = easyAdbColors.TextDisabled,
+        modifier = Modifier.size(16.dp)
+    )
+}
+
 @Composable
 private fun ConnectingDot() {
     val transition = rememberInfiniteTransition(label = "connectingDot")
