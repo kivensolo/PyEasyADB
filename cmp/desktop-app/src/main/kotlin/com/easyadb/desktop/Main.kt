@@ -698,8 +698,8 @@ fun main() {
                                         logAppender("[连接成功] ${record.ip}", 2)
                                         // 立即刷新设备列表，不等下个轮询周期（消除 UI 慢半拍）
                                         watcher.requestRefresh()
-                                        // 使用率 +1（设备列表按连接次数排序，下次启动生效）
-                                        DbManager.incrementDeviceConnectCount(record.ip)
+                                        // 连接次数 +1 + 刷新上次使用时间（设备列表分组折叠，下次启动生效）
+                                        DbManager.touchDeviceLastUsed(record.ip)
                                     } else {
                                         connectingIps = connectingIps - record.ip
                                         appLogger.error { "Connect failed: ${result.output}" }
@@ -792,6 +792,7 @@ fun main() {
                     onlineDevices = onlineDevices,
                     deviceVersions = deviceVersions,
                     connectingIps = connectingIps,
+                    deviceGroupDays = appSettings.deviceGroupDays,
                     selectedDeviceIp = selectedDeviceIp,
                     deviceListCallbacks = deviceListCallbacks,
                     onCollapseDeviceList = { sidebarCollapsed = true },
@@ -1103,7 +1104,8 @@ fun main() {
                                         alias = name.ifBlank { existing?.alias.orEmpty() },
                                         deviceInfo = existing?.deviceInfo.orEmpty(),
                                         active = 1,
-                                        connectCount = (existing?.connectCount ?: 0) + 1
+                                        connectCount = (existing?.connectCount ?: 0) + 1,
+                                        lastUsedAt = System.currentTimeMillis()
                                     )
                                     val insertResult = DbManager.insertDevice(deviceRecord)
                                     if (insertResult.success) {

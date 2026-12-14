@@ -11,6 +11,8 @@ dependencies {
 
     implementation(project(":platform"))
     implementation(project(":core"))
+
+    testImplementation(libs.kotlin.test)
 }
 
 // 注：此处不再注册 compose.desktop.application 运行入口——原先把 mainClass 指向

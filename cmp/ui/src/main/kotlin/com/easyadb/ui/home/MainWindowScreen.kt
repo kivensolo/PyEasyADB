@@ -590,6 +590,8 @@ fun MainWindowScreen(
     deviceVersions: Map<String, String> = emptyMap(),
     /** 正在 adb connect 的设备 IP 集合（宿主持有；设备卡状态行显示「连接中」黄点闪烁） */
     connectingIps: Set<String> = emptySet(),
+    /** 设备列表分组界值天数 N（SP-1002，取自 AppSettings.deviceGroupDays） */
+    deviceGroupDays: Int = 10,
     selectedDeviceIp: String? = null,
     deviceListCallbacks: DeviceListCallbacks = DeviceListCallbacks(),
     onCollapseDeviceList: () -> Unit = {},
@@ -744,6 +746,7 @@ fun MainWindowScreen(
                     onCollapse = onCollapseDeviceList,
                     deviceVersions = deviceVersions,
                     connectingIps = connectingIps,
+                    groupDays = deviceGroupDays,
                     modifier = m
                 )
             },

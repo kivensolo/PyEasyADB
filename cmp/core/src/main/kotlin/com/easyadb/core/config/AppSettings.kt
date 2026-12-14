@@ -28,6 +28,8 @@ data class AppSettings(
     val conFont: Int = 13,
     /** 设备轮询间隔毫秒（1000/2000/3000/5000） */
     val pollMs: Int = 2000,
+    /** 设备列表分组界值天数（SP-1002：距上次使用 < N 天归「最近使用」，否则「其余设备」） */
+    val deviceGroupDays: Int = 10,
     /** 按键模拟「+」拼接逐条发送间隔毫秒（50–2000） */
     val interval: Int = 200,
     /** 控制台日志上限行数（200/400/1000） */
@@ -89,6 +91,8 @@ object AppSettingsManager {
             conFont = g.getOrDefault(AppSettings.SECTION, "conFont", "13").toIntOrNull() ?: 13,
             pollMs = (g.getOrDefault(AppSettings.SECTION, "pollMs", "2000").toIntOrNull() ?: 2000)
                 .coerceIn(1000, 5000),
+            deviceGroupDays = (g.getOrDefault(AppSettings.SECTION, "deviceGroupDays", "10").toIntOrNull() ?: 10)
+                .coerceIn(1, 365),
             interval = (g.getOrDefault(AppSettings.SECTION, "interval", "200").toIntOrNull() ?: 200)
                 .coerceIn(50, 2000),
             logCap = (g.getOrDefault(AppSettings.SECTION, "logCap", "1000").toIntOrNull() ?: 1000)
@@ -119,6 +123,7 @@ object AppSettingsManager {
         m.set(AppConfigManager.GENERAL_SECTION, "Theme", s.theme)
         m.set(AppSettings.SECTION, "conFont", s.conFont.toString())
         m.set(AppSettings.SECTION, "pollMs", s.pollMs.toString())
+        m.set(AppSettings.SECTION, "deviceGroupDays", s.deviceGroupDays.toString())
         m.set(AppSettings.SECTION, "interval", s.interval.toString())
         m.set(AppSettings.SECTION, "logCap", s.logCap.toString())
         m.set(AppSettings.SECTION, "lcLevel", s.lcLevel)

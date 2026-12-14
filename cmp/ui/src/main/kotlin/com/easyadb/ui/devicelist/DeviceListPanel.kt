@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,12 +47,14 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -124,9 +128,16 @@ fun DeviceListPanel(
     deviceVersions: Map<String, String> = emptyMap(),
     /** 正在 adb connect 的设备 IP 集合（宿主持有，连接中黄点闪烁，H5 .dev-state.busy） */
     connectingIps: Set<String> = emptySet(),
+    /** 分组界值天数 N（SP-1002：距上次使用 < N 天归「最近使用」；由宿主从 AppSettings 注入） */
+    groupDays: Int = 10,
     modifier: Modifier = Modifier
 ) {
-    val deviceCards = remember(dbDevices, onlineDevices) { buildDeviceCards(dbDevices, onlineDevices) }
+    // 六 Tab 切换会销毁本面板——折叠态用 rememberSaveable 保会话内（重启默认全展开）
+    var recentCollapsed by rememberSaveable { mutableStateOf(false) }
+    var otherCollapsed by rememberSaveable { mutableStateOf(false) }
+    val groups = remember(dbDevices, onlineDevices, groupDays) {
+        buildDeviceGroups(dbDevices, onlineDevices, groupDays)
+    }
 
     Column(
         modifier = modifier
@@ -176,7 +187,7 @@ fun DeviceListPanel(
                 state = listState,
                 modifier = Modifier.fillMaxSize()
             ) {
-                if (deviceCards.isEmpty()) {
+                if (groups.isEmpty()) {
                     item {
                         EmptyState(
                             icon = AppIcons.Android,
@@ -186,21 +197,39 @@ fun DeviceListPanel(
                         )
                     }
                 } else {
-                    items(deviceCards, key = { it.id }) { card ->
-                        DeviceCard(
-                            card = card,
-                            // 内存缓存未命中（离线/刚重启）时回退 DB 持久值；
-                            // 须含 "API" 字样——滤掉 Python 遗留库的占位值（如 '10086'）
-                            androidVersion = deviceVersions[card.fullAddress]
-                                ?: card.record.deviceInfo.takeIf { it.isNotBlank() && "API" in it },
-                            isConnecting = card.record.ip in connectingIps,
-                            isSelected = selectedDeviceIp == card.record.ip,
-                            onClick = { callbacks.onDeviceClick(card.record) },
-                            onDoubleClick = { callbacks.onDeviceDoubleClick(card.record) },
-                            onAliasEdit = { callbacks.onDeviceAliasEdit(card.record) },
-                            onDisconnect = { callbacks.onDeviceDisconnect(card.record) },
-                            onRemove = { callbacks.onDeviceRemove(card.record) }
-                        )
+                    groups.forEach { group ->
+                        // 分组键：recent=最近使用 / other=其余设备（决定折叠态读写）
+                        val isRecent = group.kind == DeviceGroupKind.RECENT
+                        var collapsed = if (isRecent) recentCollapsed else otherCollapsed
+                        item(key = "group-head.${group.kind}") {
+                            DeviceGroupHeader(
+                                title = group.title,
+                                count = group.cards.size,
+                                collapsed = collapsed,
+                                onToggle = {
+                                    if (isRecent) recentCollapsed = !recentCollapsed
+                                    else otherCollapsed = !otherCollapsed
+                                }
+                            )
+                        }
+                        if (!collapsed) {
+                            items(group.cards, key = { "${group.kind}.${it.id}" }) { card ->
+                                DeviceCard(
+                                    card = card,
+                                    // 内存缓存未命中（离线/刚重启）时回退 DB 持久值；
+                                    // 须含 "API" 字样——滤掉 Python 遗留库的占位值（如 '10086'）
+                                    androidVersion = deviceVersions[card.fullAddress]
+                                        ?: card.record.deviceInfo.takeIf { it.isNotBlank() && "API" in it },
+                                    isConnecting = card.record.ip in connectingIps,
+                                    isSelected = selectedDeviceIp == card.record.ip,
+                                    onClick = { callbacks.onDeviceClick(card.record) },
+                                    onDoubleClick = { callbacks.onDeviceDoubleClick(card.record) },
+                                    onAliasEdit = { callbacks.onDeviceAliasEdit(card.record) },
+                                    onDisconnect = { callbacks.onDeviceDisconnect(card.record) },
+                                    onRemove = { callbacks.onDeviceRemove(card.record) }
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -249,6 +278,48 @@ private fun AddDevicePillButton(onClick: () -> Unit) {
                 fontWeight = FontWeight.SemiBold,
                 color = easyAdbColors.TextPrimary
             )
+        }
+    }
+}
+
+/** 分组头：[▾] 箭头 + 标题 + 数量徽章，整行点击折叠/展开（对齐 H5 .dev-group-head）。 */
+@Composable
+private fun DeviceGroupHeader(title: String, count: Int, collapsed: Boolean, onToggle: () -> Unit) {
+    val arrowRotation by animateFloatAsState(if (collapsed) -90f else 0f, label = "groupArrow")
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(easyAdbTokens.shapeMd)
+            .background(if (isHovered) easyAdbColors.Hover else Color.Transparent)
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onToggle)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Filled.KeyboardArrowDown,
+            contentDescription = null,
+            tint = easyAdbColors.TextSecondary,
+            modifier = Modifier.size(14.dp).rotate(arrowRotation)
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = title,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = easyAdbColors.TextSecondary
+        )
+        Spacer(Modifier.width(6.dp))
+        // 数量徽章（对齐 H5 .dev-group-count：半透明叠加底 + 圆角）
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(easyAdbColors.TextSecondary.copy(alpha = 0.14f))
+                .padding(horizontal = 7.dp, vertical = 1.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(text = count.toString(), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = easyAdbColors.TextSecondary)
         }
     }
 }
@@ -601,7 +672,7 @@ private fun ConnectingDot() {
 /**
  * 设备卡片数据：数据库记录 + 实时状态合并结果。
  */
-private data class DeviceCardData(
+internal data class DeviceCardData(
     val record: DeviceRecord,
     val online: Boolean,
     val state: DeviceState?
@@ -632,32 +703,58 @@ private data class DeviceCardData(
     }
 }
 
+/** 设备列表分组种类（SP-1002）：最近使用 / 其余设备。 */
+internal enum class DeviceGroupKind { RECENT, OTHER }
+
+/** 一个分组：种类 + 显式排序后的卡片（空组不产生）。 */
+internal data class DeviceGroup(
+    val kind: DeviceGroupKind,
+    val title: String,
+    val cards: List<DeviceCardData>
+)
+
 /**
- * 从 [records]（数据库）与 [onlineDevices]（DeviceWatcher）合并出设备卡片数据。
- * 数据库中保存的设备始终展示（含离线），Watcher 推送的 state 驱动状态显示。
- * 排序：按使用率（连接次数）降序，次数相同按 IP·端口——应用启动时从库中
- * 读到的次数生效；运行中连接成功的计数只写库，下次启动生效（避免列表跳动）。
+ * 距上次连接成功的天数（SP-1002 分组口径）。
+ * [timestamp] ≤ 0（从未连接 / 旧库迁移前记录）返回 [Int.MAX_VALUE]——必须视为
+ * 「很久以前」归入「其余设备」，**不能当 0 天**（否则旧设备全挤进最近组首位）。
  */
-private fun buildDeviceCards(
+internal fun lastUsedDays(timestamp: Long, now: Long = System.currentTimeMillis()): Int =
+    if (timestamp <= 0L) Int.MAX_VALUE else ((now - timestamp) / 86_400_000L).toInt()
+
+/** adb 地址口径：port=0 时退化为纯 IP（设备状态匹配先用 fullAddress，再兜底 ip）。 */
+private fun addressOf(record: DeviceRecord) = if (record.port == "0") record.ip else "${record.ip}:${record.port}"
+
+/**
+ * 从 [records]（数据库）与 [onlineDevices]（DeviceWatcher）合并并分组（SP-1002）。
+ * 数据库中保存的设备始终展示（含离线），Watcher 推送的 state 驱动状态显示。
+ *
+ * 分组规则：
+ * - 「最近使用」：[lastUsedDays] < [groupDays]，组内按天数升序（最近在前）、同天按次数降序；
+ * - 「其余设备」：≥ [groupDays]，组内按次数降序、同次数按天数升序；
+ * - 空组不产生。
+ * 新连接设备 `lastUsedAt` 刷新为当前时间 → 天数 0，必落「最近使用」组最前。
+ */
+internal fun buildDeviceGroups(
     records: List<DeviceRecord>,
-    onlineDevices: List<DeviceInfo>
-): List<DeviceCardData> {
+    onlineDevices: List<DeviceInfo>,
+    groupDays: Int,
+    now: Long = System.currentTimeMillis()
+): List<DeviceGroup> {
+    if (records.isEmpty()) return emptyList()
     val stateByName = onlineDevices.associateBy { it.name }
-    return records
-        .sortedWith(
-            compareByDescending<DeviceRecord> { it.connectCount }
-                .thenBy { it.ip }
-                .thenBy { it.port }
-        )
-        .map { record ->
-            val portPart = if (record.port == "0") "" else ":${record.port}"
-            val matched = stateByName[record.ip + portPart]
-            DeviceCardData(
-                record = record,
-                online = matched != null,
-                state = matched?.state
-            )
-        }
+    fun days(r: DeviceRecord) = lastUsedDays(r.lastUsedAt, now)
+    fun card(r: DeviceRecord): DeviceCardData {
+        val matched = stateByName[addressOf(r)] ?: stateByName[r.ip]
+        return DeviceCardData(r, online = matched != null, state = matched?.state)
+    }
+    val recent = records.filter { days(it) < groupDays }
+        .sortedWith(compareBy<DeviceRecord> { days(it) }.thenByDescending { it.connectCount }.thenBy { it.ip })
+    val other = records.filter { days(it) >= groupDays }
+        .sortedWith(compareByDescending<DeviceRecord> { it.connectCount }.thenBy { days(it) }.thenBy { it.ip })
+    return listOfNotNull(
+        recent.takeIf { it.isNotEmpty() }?.let { DeviceGroup(DeviceGroupKind.RECENT, "最近使用", it.map(::card)) },
+        other.takeIf { it.isNotEmpty() }?.let { DeviceGroup(DeviceGroupKind.OTHER, "其余设备", it.map(::card)) }
+    )
 }
 
 /**
