@@ -19,5 +19,7 @@ data class WindowControls(
     /** 最大化 / 还原切换（对齐原生标题栏双击行为） */
     val toggleMaximize: () -> Unit,
     /** 关闭窗口（宿主先做资源清理：watcher / 数据库 / 日志） */
-    val close: () -> Unit
+    val close: () -> Unit,
+    /** 当前是否处于最大化态（宿主由 Compose WindowState.placement 派生），驱动头栏按钮图标 */
+    val isMaximized: Boolean = false
 )

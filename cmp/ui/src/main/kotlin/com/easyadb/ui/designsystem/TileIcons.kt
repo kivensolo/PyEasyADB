@@ -391,6 +391,17 @@ object EasyAdbTileIcons {
         )
     }
 
+    /** 还原：两个错位叠放的方框（最大化态显示，点击回到最大化前窗口） */
+    val WinRestore: ImageVector by lazy {
+        iconOf(
+            name = "EasyAdbWinRestore",
+            stroke = listOf(
+                "M8 8h11a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z",
+                "M4 4h9a1 1 0 0 1 1 1v1M4 4v9a1 1 0 0 0 1 1h1"
+            )
+        )
+    }
+
     /** 关闭：交叉双斜线（HTML titlebar winClose） */
     val WinClose: ImageVector by lazy {
         iconOf(

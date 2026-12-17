@@ -189,8 +189,9 @@ private fun AppTopBar(
                     onClick = windowControls.minimize
                 )
                 TopBarButton(
-                    icon = EasyAdbTileIcons.WinMaximize,
-                    contentDescription = "最大化 / 还原",
+                    // 最大化态显示「还原」双框图标，普通态显示「最大化」单框图标
+                    icon = if (windowControls.isMaximized) EasyAdbTileIcons.WinRestore else EasyAdbTileIcons.WinMaximize,
+                    contentDescription = if (windowControls.isMaximized) "向下还原" else "最大化",
                     onClick = windowControls.toggleMaximize
                 )
                 WindowCloseButton(onClick = windowControls.close)
@@ -622,7 +623,8 @@ fun MainWindowScreen(
         dragArea = { content -> content() },
         minimize = {},
         toggleMaximize = {},
-        close = {}
+        close = {},
+        isMaximized = false
     ),
     /** SP-6002：齿轮点击打开设置弹窗 */
     onOpenSettings: () -> Unit = {},

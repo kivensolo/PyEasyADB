@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.rememberWindowState
 import androidx.compose.ui.window.application
 import com.easyadb.core.config.AppConfigManager
@@ -503,12 +504,19 @@ fun main() {
             }
         }
 
+        // 窗口状态提升为唯一真相源：最大化/还原统一走 Compose WindowState.placement。
+        // 此前混用 AWT extendedState 与 rememberWindowState(width,height) 构成双真相源——
+        // 还原时 Compose 托管层拿回初始尺寸而非「最大化前尺寸」，表现为还原不回去/尺寸错乱；
+        // 改用 placement 后 Compose 自动记住最大化前 bounds，切回 Floating 精确还原。
+        val windowState = rememberWindowState(width = 1280.dp, height = 800.dp)
+        val isMaximized = windowState.placement == WindowPlacement.Maximized
+
         Window(
             // 关闭分流：托盘已安装则最小化到托盘，否则走完整退出链路（SP-6002）
             onCloseRequest = { closeRequestHolder.value?.invoke() ?: closeApp() },
             // 显式默认尺寸：平台默认 ~800x600 下侧栏过窄；1280x800 时侧栏 0.25 ≈ 320px，
             // 对齐 H5 参照稿 .sidebar 的 318px 设计宽度
-            state = rememberWindowState(width = 1280.dp, height = 800.dp),
+            state = windowState,
             // 去掉系统原生标题栏：头栏 AppTopBar 即唯一标题栏（品牌区/齿轮/主题/窗口按钮一体，
             // 对齐 H5 参照稿 .titlebar），拖拽移动与双击最大化由 WindowControls.dragArea 承担
             undecorated = true,
@@ -533,17 +541,21 @@ fun main() {
             }
         ) {
             val composeWindow = window
-            // undecorated 窗口控制能力：拖拽区 slot + 最小化/最大化/关闭（头栏 AppTopBar 渲染按钮）
-            // 最大化/还原走 AWT extendedState（ComposeWindow 即 Frame；WindowState.placement 需随
-            // Window state 参数托管，这里直接操作系统级窗口状态更直接）
+            // undecorated 窗口控制能力：拖拽区 slot + 最小化/最大化/关闭（头栏 AppTopBar 渲染按钮）。
+            // 最大化/还原统一走 Compose WindowState.placement（Floating ↔ Maximized）：Compose 记住
+            // 最大化前 bounds 并精确还原，避免与 AWT extendedState 双真相源冲突；isMaximized 供头栏
+            // 切换按钮图标（最大化态显示「还原」图标）。
             val windowControls = WindowControls(
                 dragArea = { content -> WindowDraggableArea { content() } },
                 minimize = { composeWindow.extendedState = composeWindow.extendedState or Frame.ICONIFIED },
                 toggleMaximize = {
-                    val maximized = composeWindow.extendedState and Frame.MAXIMIZED_BOTH != 0
-                    composeWindow.extendedState =
-                        if (maximized) Frame.NORMAL else Frame.MAXIMIZED_BOTH
+                    windowState.placement = if (windowState.placement == WindowPlacement.Maximized) {
+                        WindowPlacement.Floating
+                    } else {
+                        WindowPlacement.Maximized
+                    }
                 },
+                isMaximized = isMaximized,
                 close = { closeRequestHolder.value?.invoke() ?: closeApp() }
             )
             // ── 系统托盘（SP-6002 minToTray） ──

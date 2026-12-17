@@ -26,7 +26,7 @@
 | 60 | 配置与持久化（INI/XML 配置、SQLite） | SP-6001、SP-6002、SP-6003 |
 | 70 | 应用管理（设备应用列表、搜索筛选、APK 提取） | SP-7001 |
 | 80 | 底部面板（控制台、实时日志 Tab 的面板本体） | SP-8001 |
-| 90 | 其他/通用（不属于以上领域的新功能） | SP-9002、SP-9003、SP-9004、SP-9005、SP-9006、SP-9007、SP-9008 |
+| 90 | 其他/通用（不属于以上领域的新功能） | SP-9002、SP-9003、SP-9004、SP-9005、SP-9006、SP-9007、SP-9008、SP-9010 |
 
 > 新领域不套用上表时，取最大领域码 +10 追加，并同步登记本表。
 
@@ -61,3 +61,4 @@
 | SP-9006 | [SP-9006-剪贴板复制失败兜底.md](SP-9006-剪贴板复制失败兜底.md) | 其他/通用 | 已实施 | 2026-11-19 | 复制失败不再静默：各面板直调 ClipboardManager.setText 时，Windows 剪贴板被其他进程独占会抛 IllegalStateException（EDT 不崩但复制无果、界面还回显「已复制」）。新增 rememberSafeClipboard() 统一入口 + LocalCopyErrorReporter CompositionLocal，宿主在 Main.kt 注入 uiFail → 全局 Err Toast；常用命令面板改为仅在写入成功时回显。截图（AWT 位图）与文件传输（AWT 文本）两处已有 runCatching 兜底保持原状 |
 | SP-9007 | [SP-9007-日志落盘治理-easyadb-log移除与保留期清理.md](SP-9007-日志落盘治理-easyadb-log移除与保留期清理.md) | 其他/通用 | 已实施 | 2026-12-12 | 移除 slf4j 文件重定向 easyadb.log（AppLogger 双写冗余副本，slf4j 回归 stdout）；RollingFileHandler 新增 retentionDays=30 保留期清理：日期切换时按文件名日期删除 N 天前的 log_日期.log 及 .N 备份，<=0 关闭 |
 | SP-9008 | [SP-9008-侧栏折叠窄工具栏.md](SP-9008-侧栏折叠窄工具栏.md) | 其他/通用 | 已实施 | 2026-12-14 | 侧栏折叠从「0 宽消失 + 顶栏 logo 右侧展开按钮」改为「36dp 窄工具栏 rail」：rail 顶部 »» 展开 + ＋ 添加设备（修复折叠后无法新建连接），视觉对齐 H5 .con-tools 轨道语言；折叠/展开箭头统一双 chevron（KeyboardDoubleArrowLeft/Right，无 automirrored 变体）；SplitPane 折叠分支保留 36dp 左栏，DeviceListPanel 折叠态渲染 rail 且面板不离开组合（分组折叠态不丢）；H5 参照稿同步删除 .side-expand 浮动按钮 |
+| SP-9010 | [SP-9010-窗口最大化还原修复.md](SP-9010-窗口最大化还原修复.md) | 其他/通用 | 已实施 | 2026-12-17 | undecorated 窗口最大化/还原修复：根因为 Compose WindowState 与 AWT extendedState 双真相源冲突（还原拿回初始尺寸而非最大化前 bounds、图标恒为最大化方框）；统一改用 Compose 原生 WindowState.placement 作唯一真相源（Floating↔Maximized，Compose 自动记住最大化前 bounds 精确还原）；头栏按钮图标随 isMaximized 在 WinMaximize/WinRestore 间切换（新增双框线稿图标）；实机鼠标点击验证最大化→还原尺寸与位置精确往返 |
