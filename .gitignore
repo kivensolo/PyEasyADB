@@ -71,3 +71,24 @@ cmp/gradle.properties
 *.log
 *.kotlin_metadata
 *.kotlin_builtins
+
+# ---- 构建/打包产物与运行时数据（追加段）----
+# Python 旧版打包产物（pyinstaller）
+/build/
+/dist/
+# 本地虚拟环境
+/ea_venv/
+# 随仓库分发的 scrcpy 二进制（体积大、非源码）
+/tool/
+# 运行时应用数据（SQLite DB + 日志，位于仓库根与 src/ 下）
+/data/
+/src/data/
+# Python 字节码缓存（任意层级）
+__pycache__/
+# 本地 IDE / Agent 配置与缓存
+/.idea/
+/.zcode/
+/cmp/.claude/
+/cmp/.kotlin/
+# MSI 调试过程中在 cmp/ 根生成的临时 WiX 片段（非仓库源码路径）
+/cmp/*.wxs
