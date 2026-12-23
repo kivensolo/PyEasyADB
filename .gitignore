@@ -92,3 +92,10 @@ __pycache__/
 /cmp/.kotlin/
 # MSI 调试过程中在 cmp/ 根生成的临时 WiX 片段（非仓库源码路径）
 /cmp/*.wxs
+
+# ---- MSI 安装向导打包资源（例外：对抗上方通用忽略规则）----
+# dirpicker/build-dirpicker.ps1 的名称含 build- 会被 *build-* 误伤；
+# DirPickerCA.dll 会被 *.dll 误伤。二者都是 packageMsi 后处理钩子
+# 直接引用的源码/产物，必须随仓库分发，否则他人/CI 打不出定制向导。
+!cmp/desktop-app/packaging/dirpicker/build-dirpicker.ps1
+!cmp/desktop-app/packaging/dirpicker/DirPickerCA.dll
