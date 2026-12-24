@@ -689,7 +689,16 @@ fun main() {
                             hasDot -> name to "5555"
                             else -> name to "0"
                         }
-                        val result = DbManager.insertDevice(com.easyadb.core.database.DeviceRecord(ip = ip, port = port))
+                        // 自动入库即「连接成功」：次数记 1 + 写当前时间戳——缺时间戳时
+                        // lastUsedAt 默认 0，分组口径会判为「很久以前」落「其余设备」（SP-1002）
+                        val result = DbManager.insertDevice(
+                            com.easyadb.core.database.DeviceRecord(
+                                ip = ip,
+                                port = port,
+                                connectCount = 1,
+                                lastUsedAt = System.currentTimeMillis()
+                            )
+                        )
                         if (result.success) {
                             appLogger.info { "Auto-added watched device to DB: $ip:$port" }
                             logAppender("[发现新设备] $name", 2)
